@@ -6,12 +6,13 @@ import type { Season } from '../engine/season';
 const KEY = 'keiba-game/save';
 export const SAVE_VERSION = 1;
 
-export interface HorseNote { mark: Mark; memo: string }
-
 export interface SaveData {
   version: typeof SAVE_VERSION;
   season: Season;
-  notes: Record<number, HorseNote>;
+  /** 馬ごとのメモ。シーズン中は残る */
+  memos: Record<number, string>;
+  /** 今の出馬表に付けた印。レースごとに消える */
+  marks: Record<number, Mark>;
   /** 次のレースの、まだ購入を確定していない買い目 */
   slip: BetLine[];
 }
@@ -20,6 +21,8 @@ export type LoadResult =
   | { status: 'empty' }
   | { status: 'ok'; data: SaveData }
   | { status: 'broken'; raw: string; reason: string };
+
+const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
 /** 保存データとして最低限の形になっているか。問題があれば理由を返す */
 function problemOf(d: any): string | null {
@@ -31,8 +34,8 @@ function problemOf(d: any): string | null {
     s.results.every((r: any, i: number) => r?.raceId === CALENDAR[i].id && Array.isArray(r.runs) && r.runs.length === CALENDAR[i].size) &&
     (s.pendingRaceId === null || s.pendingRaceId === s.results.at(-1)?.raceId) &&
     (s.card ? Array.isArray(s.card.entries) : s.results.length === CALENDAR.length) &&
-    typeof d.notes === 'object' && d.notes !== null && Array.isArray(d.slip) &&
-    Object.values(d.notes).every((n: any) => MARKS.includes(n?.mark) && typeof n.memo === 'string');
+    Array.isArray(d.slip) && isRecord(d.memos) && isRecord(d.marks) &&
+    Object.values(d.memos).every(x => typeof x === 'string') && Object.values(d.marks).every(x => MARKS.includes(x as Mark));
   return ok ? null : 'データが壊れています';
 }
 

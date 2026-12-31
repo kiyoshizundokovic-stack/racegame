@@ -85,7 +85,7 @@ export function gapsByPoint(result: RaceResult): number[][] {
   });
 }
 
-/** 先頭との差(秒)を、表示領域の上端からの割合(0〜1)に変える */
+/** 先頭との差(秒)を、表示領域の右端からの割合(0〜1)に変える */
 export function gapToShare(sec: number): number {
   const { linearGap, linearShare, tailScale } = RACE_VIEW;
   if (sec <= linearGap) return (sec / linearGap) * linearShare;

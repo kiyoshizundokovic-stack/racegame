@@ -82,9 +82,8 @@ main.with-bar { padding-bottom: calc(var(--nav) + 6rem + env(safe-area-inset-bot
 .horses-points b { font-size: 1.05rem; }
 
 .horse-summary { margin: .3rem 0 .6rem; }
-.note-row, .entry-note { display: flex; gap: .4rem; }
-.mark { width: 44px; height: 40px; flex: none; border: 1px solid var(--line); border-radius: 6px; background: #fff; font-size: 1.15rem; line-height: 1; }
-.mark-none { font-size: .75rem; color: var(--muted); }
+.note-row { display: flex; gap: .4rem; }
+.mark { width: 54px; height: 38px; flex: none; padding: 0 .3rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; font-size: 1rem; }
 .memo { flex: 1; min-width: 0; height: 40px; padding: 0 .6rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
 .run-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: .6rem; }
 .run-card { display: block; height: 100%; padding: .6rem .7rem; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; text-decoration: none; }
@@ -121,22 +120,32 @@ thead .sections { justify-content: flex-end; }
 .strip-no { display: block; font-size: .72rem; color: var(--muted); }
 .strip-base { font-size: .78rem; }
 
-.entries { background: var(--paper); border-block: 1px solid var(--line); }
-.entry { display: grid; grid-template-columns: 26px 1fr auto; gap: .2rem .6rem; align-items: start; padding: .6rem; }
-.entry + .entry { border-top: 1px solid var(--line); }
 .horse-link { font-weight: 700; text-underline-offset: 3px; text-decoration-color: var(--muted); }
-.entry-name { font-size: 1.05rem; }
-.entry-info, .entry-recent { display: flex; flex-wrap: wrap; gap: .1rem .7rem; font-size: .85rem; }
-.entry-recent small { color: var(--muted); margin-left: .15rem; }
-.training { font-weight: 700; }
 .training-A, .training-B { color: var(--red); }
 .training-D, .training-E { color: #1c4e9e; }
-.entry-odds { text-align: right; font-size: .85rem; }
-.entry-odds > div { display: flex; justify-content: flex-end; align-items: baseline; gap: .35rem; }
-.entry-odds .odds-win { font-size: 1.15rem; font-weight: 700; }
-.pop { font-size: .75rem; color: var(--muted); }
-.pop-top { color: var(--red); font-weight: 700; }
-.entry-note { grid-column: 2 / -1; margin-top: .25rem; }
+.skip { margin-top: .5rem; }
+.back { display: inline-block; padding: .3rem 0 .6rem; font-size: .9rem; color: var(--green); font-weight: 600; }
+
+/* 出馬表。左の列を固定し、右へスクロールすると戦績が並ぶ */
+.rows { width: max-content; min-width: 100%; }
+.row { display: flex; }
+.row + .row > * { border-top: 1px solid var(--line); }
+.row-fixed { position: sticky; left: 0; z-index: 1; width: min(38vw, 170px); flex: none; display: flex; flex-direction: column; gap: .4rem; padding: .5rem .35rem .5rem .4rem; background: var(--paper); border-right: 1px solid var(--ink); }
+.row-top { display: flex; align-items: center; gap: .45rem; }
+.row-fixed .horse-link { font-size: .8rem; white-space: nowrap; }
+.row-info { flex: none; width: 212px; padding: .5rem; display: flex; flex-direction: column; justify-content: space-between; gap: .4rem; border-right: 1px solid var(--line); }
+.row-info dl { display: grid; grid-template-columns: 26px 26px 1fr 1fr 40px; gap: 4px; text-align: center; }
+.row-info dt { font-size: .66rem; }
+.row-info dd { font-size: .88rem; font-weight: 700; letter-spacing: -.02em; }
+.row-info dd small { font-weight: 400; font-size: .66rem; }
+.row-info .memo { flex: none; width: 100%; }
+.past { flex: none; width: 152px; display: flex; flex-direction: column; padding: .4rem .5rem; border-right: 1px solid var(--line); font-size: .73rem; line-height: 1.45; text-decoration: none; }
+.past-head { display: flex; justify-content: space-between; color: var(--muted); }
+.past-head .kind { font-size: .64rem; }
+.past-name { font-weight: 700; font-size: .8rem; }
+.past-finish b { font-size: 1.05rem; }
+.past-notes { font-weight: 600; }
+.row.erased .row-fixed > :not(.row-top), .row.erased .gate, .row.erased .row-info dl, .row.erased .past { opacity: .35; }
 .bar { position: fixed; inset: auto 0 calc(var(--nav) + env(safe-area-inset-bottom)); z-index: 5; display: flex; justify-content: center; align-items: center; gap: .6rem; padding: .5rem 12px; background: #fbfcf9f2; border-top: 1px solid var(--line); }
 .bar .btn { flex: 1; max-width: 340px; }
 
@@ -201,16 +210,16 @@ main.race { padding-top: .6rem; max-width: 620px; }
 .race-title .muted { margin-left: auto; white-space: nowrap; }
 .race .strip { background: var(--paper); border-block: 1px solid var(--line); }
 .race .strip li { flex: 1 1 0; min-width: 0; padding: .1rem 0; }
-.race .strip .sections { gap: 0; flex-direction: column; align-items: center; justify-content: flex-start; min-height: 2.3rem; }
+.race .strip .sections { gap: 0; flex-direction: column; align-items: center; justify-content: flex-start; min-height: 1.15rem; }
 .race .strip .now { background: var(--ink); }
 .race .strip .now .strip-no { color: #fff; font-weight: 700; }
 .race-now { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; padding: .3rem 0; font-size: .88rem; }
 .race-now b { font-size: 1.1rem; }
 .race-section { font-weight: 700; color: var(--green); }
-.field { height: min(38vh, 420px); min-height: 230px; padding: calc(var(--marker) / 2 + 6px) 4px; background: var(--turf); border-radius: 6px; }
-.field-inner { position: relative; height: 100%; }
-.gap-line { position: absolute; inset: auto 0; border-top: 1px dashed #fffa; }
-.marker { position: absolute; width: var(--marker); height: var(--marker); transform: translate(-50%, -50%); font-size: calc(var(--marker) * .36 + 4px); letter-spacing: -.04em; }
+.field { box-sizing: content-box; padding: 4px calc(var(--marker) / 2 + 5px); background: var(--turf); border-radius: 6px; }
+.field-inner { position: relative; height: 100%; background: repeating-linear-gradient(#0000 0 calc(var(--row) - 1px), #ffffff26 calc(var(--row) - 1px) var(--row)); }
+.gap-line { position: absolute; inset: 0 auto; border-left: 1px dashed #fffb; }
+.marker { position: absolute; width: var(--marker); height: var(--marker); transform: translate(50%, -50%); font-size: calc(var(--marker) * .36 + 4px); letter-spacing: -.04em; }
 .race-controls { display: flex; gap: .5rem; margin: .5rem 0; }
 .race-controls .btn { flex: 1; padding-inline: .3rem; }
 .leaders { display: grid; grid-template: repeat(3, auto) / 1fr 1fr; grid-auto-flow: column; min-height: 5.7rem; align-content: start; }

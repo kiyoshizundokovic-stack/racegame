@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Mark } from '../config/ui';
 import type { BetLine } from '../engine/betting';
-import { balanceOf, isFinished, newSeason, publicResults, revealRace, runRace, standingsOf, type RaceResult, type Season } from '../engine/season';
+import { balanceOf, isFinished, newSeason, publicResults, skipToBetting, standingsOf, type RaceResult, type Season } from '../engine/season';
 import type { BetType, Horse } from '../engine/types';
-import { forgetScrolls, navigate } from './router';
-import { loadSave, SAVE_VERSION, writeSave, type HorseNote, type LoadResult, type SaveData } from './storage';
+import { revealAndReset, startRace } from './progress';
+import { forgetPositions, navigate } from './router';
+import { loadSave, SAVE_VERSION, writeSave, type LoadResult, type SaveData } from './storage';
 
 /** 買い目の入力途中の状態。画面を移動しても消えないように、画面の外側で持つ */
 export type BetMethod = 'single' | 'box' | 'formation';
@@ -29,9 +30,11 @@ export interface Game {
   finished: boolean;
   points: Map<number, number>;
   horse(id: number): Horse;
-  note(id: number): HorseNote;
+  memo(id: number): string;
+  setMemo(id: number, memo: string): void;
+  /** 今の出馬表に付けた印 */
   mark(id: number): Mark;
-  setNote(id: number, patch: Partial<HorseNote>): void;
+  setMark(id: number, mark: Mark): void;
   slip: BetLine[];
   setSlip(lines: BetLine[]): void;
   input: BetInput;
@@ -41,6 +44,8 @@ export interface Game {
   /** 購入を確定して結果を計算し、保存する */
   start(): void;
   reveal(): void;
+  /** 残っている新馬戦と未勝利戦をまとめて済ませる */
+  skipPrelims(): void;
   startNew(seed?: string): void;
 }
 
@@ -76,9 +81,9 @@ export function GameProvider({ children, fallback }: {
   }, [commit]);
 
   const startNew = useCallback((seed?: string) => {
-    commit({ version: SAVE_VERSION, season: newSeason(seed?.trim() || randomSeed()), notes: {}, slip: [] });
+    commit({ version: SAVE_VERSION, season: newSeason(seed?.trim() || randomSeed()), memos: {}, marks: {}, slip: [] });
     setInputState(EMPTY_INPUT);
-    forgetScrolls();
+    forgetPositions();
     navigate('calendar');
   }, [commit]);
 
@@ -90,21 +95,30 @@ export function GameProvider({ children, fallback }: {
       season, results, balance: balanceOf(season), finished: isFinished(season),
       points: new Map(standingsOf(season.horses, results).map(s => [s.horseId, s.points])),
       horse: id => horses.get(id)!,
-      note: id => data.notes[id] ?? { mark: '', memo: '' },
-      mark: id => data.notes[id]?.mark ?? '',
-      setNote: (id, patch) => update(d => ({ ...d, notes: { ...d.notes, [id]: { ...(d.notes[id] ?? { mark: '', memo: '' }), ...patch } } })),
+      memo: id => data.memos[id] ?? '',
+      setMemo: (id, memo) => update(d => ({ ...d, memos: { ...d.memos, [id]: memo } })),
+      mark: id => data.marks[id] ?? '',
+      setMark: (id, mark) => update(d => ({ ...d, marks: { ...d.marks, [id]: mark } })),
       slip: data.slip,
       setSlip: slip => update(d => ({ ...d, slip })),
       input,
       setInput: patch => setInputState(i => ({ ...i, ...patch })),
       sort, setSort,
       start: () => {
-        // 連打しても二重に進まないようにする
-        update(d => (d.season.pendingRaceId ? d : { ...d, season: runRace(d.season, d.slip), slip: [] }));
-        forgetScrolls('next');
+        update(startRace);
         setInputState(EMPTY_INPUT);
       },
-      reveal: () => update(d => (d.season.pendingRaceId ? { ...d, season: revealRace(d.season) } : d)),
+      reveal: () => {
+        if (!latest.current?.season.pendingRaceId) return;
+        forgetPositions('next');
+        update(revealAndReset);
+      },
+      skipPrelims: () => {
+        forgetPositions('next');
+        update(d => ({ ...d, season: skipToBetting(d.season), marks: {} }));
+        navigate('next');
+        window.scrollTo(0, 0);
+      },
       startNew,
     };
   }, [data, input, sort, update, startNew]);

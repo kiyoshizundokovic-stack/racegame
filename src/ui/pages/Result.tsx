@@ -3,7 +3,7 @@ import { comments, first3F, formatSec, formatTime, furlongs, last3F, marginOf, p
 import { BET_RULES } from '../../config/betting';
 import { totalAmount, type Bet } from '../../engine/betting';
 import type { RaceResult } from '../../engine/season';
-import { GateBadge, HorseLink, KindTag, raceSpec, SectionMarks, signedYen, yen } from '../parts';
+import { BackLink, GateBadge, HorseLink, KindTag, raceSpec, SectionMarks, signedYen, yen } from '../parts';
 import { useGame } from '../store';
 import { BetGates, Fold } from './BetPanel';
 
@@ -50,15 +50,16 @@ function Payouts({ race, result }: { race: Race; result: RaceResult }) {
   );
 }
 
-export function Result({ race, result }: { race: Race; result: RaceResult }) {
+export function Result({ race, result, from }: { race: Race; result: RaceResult; from: string | null }) {
   const { results, finished } = useGame();
   const isLatest = results.at(-1) === result;
   return (
     <main>
+      <BackLink from={from} fallback="calendar" />
       <p className="race-head"><KindTag race={race} /> <span className="muted">{raceSpec(race)} {race.size}頭</span></p>
       <h1>{race.name} 結果</h1>
 
-      <div className="scroll">
+      <div className="scroll" data-keep-x>
         <table className="order">
           <thead><tr>
             <th scope="col">着</th><th scope="col" className="stick">馬名</th><th scope="col">タイム</th><th scope="col">着差</th>

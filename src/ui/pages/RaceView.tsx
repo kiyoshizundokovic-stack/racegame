@@ -5,7 +5,7 @@ import { BET_RULES } from '../../config/betting';
 import { formatSec, furlongs, gapsByPoint, gapToShare, raceLaps } from '../../engine/present';
 import type { RaceResult } from '../../engine/season';
 import { CourseStrip, GateBadge, KindTag, raceSpec } from '../parts';
-import { navigate, redirect } from '../router';
+import { goBack, redirect } from '../router';
 import { useGame } from '../store';
 
 /** 途中でほかの画面を開いて戻ったときに、続きから見られるように覚えておく */
@@ -22,7 +22,7 @@ function useReducedMotion(): boolean {
   return reduced;
 }
 
-export function RaceView({ race, result }: { race: Race; result: RaceResult }) {
+export function RaceView({ race, result, from }: { race: Race; result: RaceResult; from: string | null }) {
   const { season, reveal, horse } = useGame();
   const n = race.distance / 200;
   const isLive = season.pendingRaceId === race.id;
@@ -32,6 +32,7 @@ export function RaceView({ race, result }: { race: Race; result: RaceResult }) {
   const reduced = useReducedMotion();
   const ended = at >= n;
 
+  // 終わったレースの出馬表には戻れないので、出馬表の履歴をこの画面で置き換える。
   // 「次のレース」から来た場合も専用のURLへ移す。ゴール後に次の出馬表へ切り替わるのを防ぐ
   useEffect(() => { redirect(`race-${race.id}`); }, [race.id]);
   useEffect(() => { progress = { raceId: race.id, at }; }, [race.id, at]);
@@ -62,14 +63,15 @@ export function RaceView({ race, result }: { race: Race; result: RaceResult }) {
     if (point === 0) return [];
     return result.runs.slice().sort((a, b) => a.cum[point - 1] - b.cum[point - 1]).slice(0, RACE_VIEW.leaders);
   }, [result, point]);
-  const px = (RACE_VIEW.markerSizes.find(([max]) => race.size <= max) ?? RACE_VIEW.markerSizes.at(-1)!)[1];
+  const row = (RACE_VIEW.rowHeights.find(([max]) => race.size <= max) ?? RACE_VIEW.rowHeights.at(-1)!)[1];
   const bets = season.bets.filter(b => b.raceId === race.id);
 
+  /** 戻る操作で描写の画面に戻らないように、結果で置き換える。結果画面から見直しているときは、そこへ戻る */
+  const showResult = () => (from === `result-${race.id}` ? goBack() : redirect(`result-${race.id}`));
   const skip = () => {
     setPlaying(false);
     reveal();
-    // 戻る操作で描写の画面に戻らないように置き換える
-    redirect(`result-${race.id}`);
+    showResult();
   };
 
   return (
@@ -87,23 +89,23 @@ export function RaceView({ race, result }: { race: Race; result: RaceResult }) {
         <span>直前のラップ <b>{point > 0 ? formatSec(laps[point - 1]) : '−'}</b></span>
       </div>
 
-      <div className="field" style={{ '--marker': `${px}px` } as React.CSSProperties}>
+      <div className="field" style={{ '--marker': `${row - RACE_VIEW.markerGap}px`, '--row': `${row}px`, height: row * race.size } as React.CSSProperties}>
         <div className="field-inner">
-          <div className="gap-line" style={{ top: `${gapToShare(RACE_VIEW.linearGap) * 100}%` }} />
+          <div className="gap-line" style={{ right: `${gapToShare(RACE_VIEW.linearGap) * 100}%` }} />
           {result.runs.map((r, i) => {
             const from = gaps[Math.min(point, n)][i], to = gaps[Math.min(point + 1, n)][i];
             const share = gapToShare((from + (to - from) * part) / 10);
             return (
               <span key={r.gate} className={`marker gate gate-${gateColor(race.size, r.gate)}`}
-                style={{ left: `${((r.gate - 0.5) / race.size) * 100}%`, top: `${share * 100}%` }}>{r.gate}</span>
+                style={{ top: (r.gate - 0.5) * row, right: `${share * 100}%` }}>{r.gate}</span>
             );
           })}
         </div>
       </div>
-      <p className="muted small">点線は{RACE_VIEW.linearGap}秒差。左右の位置は順位に関係しません</p>
+      <p className="muted small">右ほど前。点線は{RACE_VIEW.linearGap}秒差。上下の位置は順位に関係しません</p>
 
       <div className="race-controls">
-        {ended ? <button type="button" className="btn primary" onClick={() => navigate(`result-${race.id}`)}>結果を見る</button> : (
+        {ended ? <button type="button" className="btn primary" onClick={showResult}>結果を見る</button> : (
           <>
             <button type="button" className="btn" onClick={() => setPlaying(p => !p)}>{playing ? '一時停止' : '再生'}</button>
             <button type="button" className="btn" aria-label={`速さ ${speed}倍(押すと切り替え)`}

@@ -77,7 +77,7 @@ describe('表示用の計算', () => {
 });
 
 describe('保存データの読み込み', () => {
-  const raw = JSON.stringify({ version: SAVE_VERSION, season: s, notes: { 3: { mark: '◎', memo: 'メモ' } }, slip: [] });
+  const raw = JSON.stringify({ version: SAVE_VERSION, season: s, memos: { 3: 'メモ' }, marks: { 3: '消' }, slip: [] });
   it('正しいデータは読み込める', () => {
     expect(CALENDAR).toHaveLength(s.results.length);
     const r = parseSave(raw);

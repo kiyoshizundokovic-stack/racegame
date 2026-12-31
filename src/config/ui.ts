@@ -27,9 +27,6 @@ export const MEMO_MAX = 40;
 /** 通過順を記録する地点(ゴールから何ハロン手前か) */
 export const PASSING_POINTS = [8, 6, 4, 3, 2];
 
-/** 出馬表に出す直近の戦績の数 */
-export const RECENT_RUNS = 3;
-
 /** 出馬表の基準ラップは、この能力値の馬を目安にする */
 export const REFERENCE_STAT = 10;
 
@@ -39,12 +36,13 @@ export const RACE_VIEW = {
   speeds: [1, 2, 4],
   /** この差(秒)までは等間隔で表す */
   linearGap: 1.5,
-  /** linearGap の位置(表示領域の高さに対する割合) */
+  /** linearGap の位置(表示領域の横幅に対する割合) */
   linearShare: 0.62,
   /** linearGap を超えた差の縮め方。大きいほどゆるやか */
   tailScale: 4,
-  /** マーカーの直径(px)。頭数がこの値以下のとき */
-  markerSizes: [[6, 28], [12, 24], [18, 18]] as [maxSize: number, px: number][],
+  /** 1頭分の行の高さ(px)。頭数がこの値以下のとき。マーカーの直径はこれより markerGap だけ小さい */
+  rowHeights: [[6, 34], [12, 24], [18, 18]] as [maxSize: number, px: number][],
+  markerGap: 1,
   leaders: 5,
 };
 

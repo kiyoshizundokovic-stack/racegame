@@ -13,27 +13,27 @@ import { parsePath, useRoute } from './router';
 import { GameProvider, useGame } from './store';
 import type { LoadResult } from './storage';
 
-function Page({ path }: { path: string }) {
+function Page({ path, from }: { path: string; from: string | null }) {
   const { season, results, finished } = useGame();
   const { page, arg } = parsePath(path);
   // 結果を見せていないレースは、「次のレース」からも描写の続きへ戻る
   const raceId = page === 'race' ? arg : page === 'next' ? season.pendingRaceId : null;
   if (raceId) {
     const race = raceById(raceId), result = season.results.find(r => r.raceId === raceId);
-    if (race && result) return <RaceView key={race.id} race={race} result={result} />;
+    if (race && result) return <RaceView key={race.id} race={race} result={result} from={from} />;
   }
   switch (page) {
     case 'next':
-      return season.card ? <Card card={season.card} /> : <Summary />;
+      return season.card ? <Card key={season.card.raceId} card={season.card} /> : <Summary />;
     case 'horses':
       return <Horses />;
     case 'horse': {
       const h = season.horses.find(x => String(x.id) === arg);
-      return h ? <HorsePage key={h.id} id={h.id} /> : <Horses />;
+      return h ? <HorsePage key={h.id} id={h.id} from={from} /> : <Horses />;
     }
     case 'result': {
       const race = raceById(arg), result = results.find(r => r.raceId === arg);
-      return race && result ? <Result race={race} result={result} /> : <Calendar />;
+      return race && result ? <Result key={race.id} race={race} result={result} from={from} /> : <Calendar />;
     }
     case 'summary':
       return finished ? <Summary /> : <Calendar />;
@@ -44,7 +44,7 @@ function Page({ path }: { path: string }) {
 
 function Shell({ saveFailed }: { saveFailed: boolean }) {
   const { balance, season, finished } = useGame();
-  const path = useRoute(), { page } = parsePath(path);
+  const { path, from } = useRoute(), { page } = parsePath(path);
   const nav: [string, string, string[]][] = [
     ['calendar', 'カレンダー', ['calendar', 'result']],
     finished ? ['summary', '総括', ['summary', 'next']]
@@ -58,7 +58,7 @@ function Shell({ saveFailed }: { saveFailed: boolean }) {
         <span className="balance"><small>残高</small> {yen(balance)}</span>
       </header>
       {saveFailed && <p className="warning" role="alert">この端末に保存できませんでした。ページを閉じると、ここまでの内容が消えます。</p>}
-      <Page path={path} />
+      <Page path={path} from={from} />
       <nav className="bottom" aria-label="メイン">
         {nav.map(([to, label, pages]) => (
           <a key={to} href={`#${to}`} aria-current={pages.includes(page) ? 'page' : undefined}>{label}</a>
