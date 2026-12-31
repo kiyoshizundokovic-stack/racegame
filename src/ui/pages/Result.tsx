@@ -1,13 +1,49 @@
 import type { Race } from '../../config/season';
 import { first3F, formatSec, formatTime, furlongs, last3F, marginLabel, passing, raceLaps, runLaps, tenths } from '../../engine/present';
+import { BET_LABEL, oddsOf, totalAmount, type BetLine } from '../../engine/betting';
 import type { RaceResult } from '../../engine/season';
-import { GateBadge, HorseLink, KindTag, raceSpec, SectionMarks } from '../parts';
+import { GateBadge, HorseLink, KindTag, raceSpec, SectionMarks, signedYen, yen } from '../parts';
 import { useGame } from '../store';
+import { BetGates } from './BetPanel';
 
 function LapHeads({ race }: { race: Race }) {
   return furlongs(race).map((f, i) => (
     <th key={f.left} scope="col">{(i + 1) * 200}<SectionMarks corner={f.corner} slope={f.slope} /></th>
   ));
+}
+
+function Payouts({ race, result }: { race: Race; result: RaceResult }) {
+  const { season } = useGame();
+  if (!result.odds) return null;
+  const bets = season.bets.filter(b => b.raceId === race.id);
+  const spent = totalAmount(bets), back = bets.reduce((a, b) => a + b.payout, 0);
+  const [a, b, c] = result.runs.map(r => r.gate);
+  const winners: Omit<BetLine, 'amount'>[] = [
+    { type: 'win', gates: [a] }, ...[a, b, c].map(g => ({ type: 'place' as const, gates: [g] })),
+    { type: 'quinella', gates: [a, b].sort((x, y) => x - y) },
+  ];
+  return (
+    <>
+      <h2>払戻</h2>
+      {bets.length === 0 ? <p className="muted">このレースの馬券は買っていません。</p> : (
+        <>
+          <ul className="slip">
+            {bets.map((x, i) => (
+              <li key={i} className={x.payout > 0 ? 'hit' : 'miss'}>
+                <span className="slip-type">{BET_LABEL[x.type]}</span><BetGates size={race.size} line={x} />
+                <span className="muted">{x.odds.toFixed(1)}倍 × {yen(x.amount)}</span>
+                <span className="slip-amount">{x.payout > 0 ? <b>的中 {yen(x.payout)}</b> : 'はずれ'}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="settle">購入 {yen(spent)} 払戻 {yen(back)} <b className={back >= spent ? 'plus' : 'minus'}>収支 {signedYen(back - spent)}</b></p>
+        </>
+      )}
+      <p className="muted small dividends">確定オッズ: {winners.map((w, i) => (
+        <span key={i}>{BET_LABEL[w.type]} {w.gates.join('−')} <b>{oddsOf(result.odds!, w.type, w.gates).toFixed(1)}倍</b></span>
+      ))}</p>
+    </>
+  );
 }
 
 export function Result({ race, result }: { race: Race; result: RaceResult }) {
@@ -37,6 +73,8 @@ export function Result({ race, result }: { race: Race; result: RaceResult }) {
           </tbody>
         </table>
       </div>
+
+      <Payouts race={race} result={result} />
 
       <h2>レースラップ</h2>
       <p className="muted small">各地点で先頭にいた馬のタイムから計算</p>

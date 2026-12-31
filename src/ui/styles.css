@@ -149,3 +149,32 @@ dialog { max-width: 420px; width: calc(100% - 32px); border: 0; border-radius: 1
 dialog::backdrop { background: #0008; }
 dialog h2 { margin-top: 0; border: 0; font-size: 1.15rem; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1.2rem; }
+
+.bet-panel { padding-top: .2rem; }
+#bet, #slip { scroll-margin-top: 60px; }
+.picks { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.picks button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; min-height: 50px; padding: .25rem 0; border: 2px solid var(--line); border-radius: 6px; background: var(--paper); }
+.picks button[aria-pressed='true'] { border-color: var(--green); background: var(--green-soft); }
+.picks small { font-size: .74rem; }
+.amount { display: flex; align-items: center; gap: .5rem; margin-top: .8rem; }
+.amount input { flex: 1; min-width: 0; height: 44px; padding: 0 .7rem; text-align: right; font-size: 1.15rem; border: 1px solid var(--muted); border-radius: 6px; background: #fff; }
+.steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-top: .4rem; }
+.steps button { min-height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); font-size: .76rem; }
+.preview { margin: .7rem 0 0; font-size: .9rem; }
+.preview li { display: flex; align-items: center; gap: .5rem; padding: .15rem 0; }
+.btn.add { width: 100%; margin-top: .7rem; }
+.bet-gates { display: inline-flex; align-items: center; }
+.slip { background: var(--paper); border-block: 1px solid var(--line); }
+.slip li { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .6rem; padding: .4rem .6rem; min-height: 46px; }
+.slip li + li { border-top: 1px solid var(--line); }
+.slip-type { font-weight: 700; font-size: .85rem; }
+.slip-amount { margin-left: auto; }
+.slip button { width: 40px; height: 36px; border: 0; background: none; color: var(--red); }
+.slip .hit { background: #fdeceb; }
+.slip .hit b { color: var(--red); }
+.slip .miss .slip-amount { color: var(--muted); }
+.settle { margin-top: .5rem; }
+.plus { color: var(--red); }
+.minus { color: #1c4e9e; }
+.dividends { margin-top: .4rem; }
+.dividends span { display: inline-block; margin-right: .8rem; }

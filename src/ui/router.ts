@@ -10,7 +10,7 @@ export const navigate = (path: string) => { window.location.hash = `/${path}`; }
 export const redirect = (path: string) => { window.location.replace(`#/${path}`); };
 
 const scrolls = new Map<string, number>();
-export const forgetScrolls = () => scrolls.clear();
+export const forgetScrolls = (path?: string) => { if (path) scrolls.delete(path); else scrolls.clear(); };
 
 /** 現在のパス。画面ごとにスクロール位置を覚え、戻ったときに復元する */
 export function useRoute(): string {

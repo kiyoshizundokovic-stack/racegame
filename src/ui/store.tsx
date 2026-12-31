@@ -89,6 +89,7 @@ export function GameProvider({ children, fallback }: {
       start: () => {
         // 連打しても二重に進まないようにする
         update(d => (d.season.pendingRaceId ? d : { ...d, season: runRace(d.season, d.slip), slip: [] }));
+        forgetScrolls('next');
         setInputState(EMPTY_INPUT);
       },
       reveal: () => update(d => (d.season.pendingRaceId ? { ...d, season: revealRace(d.season) } : d)),
