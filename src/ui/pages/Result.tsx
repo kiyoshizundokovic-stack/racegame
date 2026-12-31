@@ -1,11 +1,11 @@
 import type { Race } from '../../config/season';
 import { comments, first3F, formatSec, formatTime, furlongs, last3F, marginOf, passing, raceLaps, runLaps, tenths } from '../../engine/present';
 import { BET_RULES } from '../../config/betting';
-import { totalAmount } from '../../engine/betting';
+import { totalAmount, type Bet } from '../../engine/betting';
 import type { RaceResult } from '../../engine/season';
 import { GateBadge, HorseLink, KindTag, raceSpec, SectionMarks, signedYen, yen } from '../parts';
 import { useGame } from '../store';
-import { BetGates } from './BetPanel';
+import { BetGates, Fold } from './BetPanel';
 
 function LapHeads({ race }: { race: Race }) {
   return furlongs(race).map((f, i) => (
@@ -18,26 +18,34 @@ function Payouts({ race, result }: { race: Race; result: RaceResult }) {
   if (!result.dividends) return null;
   const bets = season.bets.filter(b => b.raceId === race.id);
   const spent = totalAmount(bets), back = bets.reduce((a, b) => a + b.payout, 0);
+  const hits = bets.filter(b => b.payout > 0), misses = bets.filter(b => b.payout === 0);
+  const row = (x: Bet) => (
+    <li key={`${x.type}${x.gates.join('-')}`} className={x.payout > 0 ? 'hit' : 'miss'}>
+      <span className="slip-type">{BET_RULES[x.type].label}</span><BetGates size={race.size} line={x} />
+      <span className="muted">{x.odds.toFixed(1)}倍 × {yen(x.amount)}</span>
+      <span className="slip-amount">{x.payout > 0 ? <b>的中 {yen(x.payout)}</b> : 'はずれ'}</span>
+    </li>
+  );
   return (
     <>
       <h2>払戻</h2>
       {bets.length === 0 ? <p className="muted">このレースの馬券は買っていません。</p> : (
         <>
-          <ul className="slip">
-            {bets.map((x, i) => (
-              <li key={i} className={x.payout > 0 ? 'hit' : 'miss'}>
-                <span className="slip-type">{BET_RULES[x.type].label}</span><BetGates size={race.size} line={x} />
-                <span className="muted">{x.odds.toFixed(1)}倍 × {yen(x.amount)}</span>
-                <span className="slip-amount">{x.payout > 0 ? <b>的中 {yen(x.payout)}</b> : 'はずれ'}</span>
-              </li>
-            ))}
-          </ul>
+          {hits.length > 0 && <ul className="slip">{hits.map(row)}</ul>}
+          {misses.length > 0 && (
+            <Fold count={misses.length} label={`はずれ ${misses.length.toLocaleString()}点を見る`}>{() => <ul className="slip">{misses.map(row)}</ul>}</Fold>
+          )}
           <p className="settle">購入 {yen(spent)} 払戻 {yen(back)} <b className={back >= spent ? 'plus' : 'minus'}>収支 {signedYen(back - spent)}</b></p>
         </>
       )}
-      <p className="muted small dividends">確定オッズ: {result.dividends.map((w, i) => (
-        <span key={i}>{BET_RULES[w.type].label} {w.gates.join('−')} <b>{w.odds.toFixed(1)}倍</b></span>
-      ))}</p>
+      <h3>確定オッズ</h3>
+      <ul className="dividends">
+        {result.dividends.map(d => (
+          <li key={`${d.type}${d.gates.join('-')}`}>
+            <span className="slip-type">{BET_RULES[d.type].label}</span><BetGates size={race.size} line={d} /><b>{d.odds.toFixed(1)}倍</b>
+          </li>
+        ))}
+      </ul>
     </>
   );
 }

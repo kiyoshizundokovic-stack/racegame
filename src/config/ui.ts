@@ -20,7 +20,7 @@ export function gateColor(size: number, gate: number): GateColor {
   return ORDER[i];
 }
 
-export const MARKS = ['', '◎', '○', '▲', '△'] as const;
+export const MARKS = ['', '◎', '○', '▲', '△', '☆', '消'] as const;
 export type Mark = (typeof MARKS)[number];
 export const MEMO_MAX = 40;
 
@@ -70,3 +70,6 @@ export const MARGIN_CFG = {
   /** これ以上は「大差」 */
   far: 10.5,
 };
+
+/** 買い目がこの数を超えたら、一覧を折りたたむ */
+export const FOLD_LINES = 10;

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { Mark } from '../config/ui';
 import type { BetLine } from '../engine/betting';
 import { balanceOf, isFinished, newSeason, publicResults, revealRace, runRace, standingsOf, type RaceResult, type Season } from '../engine/season';
 import type { BetType, Horse } from '../engine/types';
@@ -6,8 +7,17 @@ import { forgetScrolls, navigate } from './router';
 import { loadSave, SAVE_VERSION, writeSave, type HorseNote, type LoadResult, type SaveData } from './storage';
 
 /** 買い目の入力途中の状態。画面を移動しても消えないように、画面の外側で持つ */
-export interface BetInput { type: BetType; gates: number[]; amount: string }
-const EMPTY_INPUT: BetInput = { type: 'win', gates: [], amount: '100' };
+export type BetMethod = 'single' | 'box' | 'formation';
+export interface BetInput {
+  type: BetType;
+  method: BetMethod;
+  /** 通常とボックスで選んだ馬番(選んだ順) */
+  picks: number[];
+  /** フォーメーションの列ごとの馬番 */
+  columns: number[][];
+  amount: string;
+}
+const EMPTY_INPUT: BetInput = { type: 'win', method: 'single', picks: [], columns: [[], [], []], amount: '100' };
 
 export type HorseSort = 'points' | 'wins' | 'name';
 
@@ -20,6 +30,7 @@ export interface Game {
   points: Map<number, number>;
   horse(id: number): Horse;
   note(id: number): HorseNote;
+  mark(id: number): Mark;
   setNote(id: number, patch: Partial<HorseNote>): void;
   slip: BetLine[];
   setSlip(lines: BetLine[]): void;
@@ -80,6 +91,7 @@ export function GameProvider({ children, fallback }: {
       points: new Map(standingsOf(season.horses, results).map(s => [s.horseId, s.points])),
       horse: id => horses.get(id)!,
       note: id => data.notes[id] ?? { mark: '', memo: '' },
+      mark: id => data.notes[id]?.mark ?? '',
       setNote: (id, patch) => update(d => ({ ...d, notes: { ...d.notes, [id]: { ...(d.notes[id] ?? { mark: '', memo: '' }), ...patch } } })),
       slip: data.slip,
       setSlip: slip => update(d => ({ ...d, slip })),
