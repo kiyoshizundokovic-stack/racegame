@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CALENDAR, getRace } from '../src/config/season';
 import { gateColor } from '../src/config/ui';
-import { formatTime, furlongs, marginLabel, passing, raceLaps, runLaps, tenths } from '../src/engine/present';
+import { formatTime, furlongs, gapsByPoint, gapToShare, marginLabel, passing, raceLaps, runLaps, tenths } from '../src/engine/present';
 import { newSeason, revealRace, runRace } from '../src/engine/season';
 import { parseSave, SAVE_VERSION } from '../src/ui/storage';
 
@@ -71,6 +71,28 @@ describe('保存データの読み込み', () => {
   it('壊れたデータや違う版は、元の文字列を残したまま知らせる', () => {
     for (const bad of ['{', 'null', '{}', raw.replace('"version":1', '"version":99'), raw.replace('"horses":[', '"horses":[],"x":[')]) {
       expect(parseSave(bad)).toMatchObject({ status: 'broken', raw: bad });
+    }
+  });
+});
+
+describe('レース描写の配置', () => {
+  it('先頭は上端、1.5秒までは等間隔、それ以降は間隔が縮み、下端を超えない', () => {
+    expect(gapToShare(0)).toBe(0);
+    expect(gapToShare(1.5)).toBeCloseTo(gapToShare(0.5) * 3);
+    let prev = -1, step = Infinity;
+    for (let t = 0; t <= 30; t += 0.5) {
+      const y = gapToShare(t);
+      expect(y).toBeGreaterThan(prev);
+      expect(y).toBeLessThanOrEqual(1);
+      if (t >= 1.5) { expect(y - prev).toBeLessThanOrEqual(step + 1e-9); step = y - prev; }
+      prev = y;
+    }
+  });
+  it('各地点に差0の馬がいて、ゴールでは最終タイムの差になる', () => {
+    for (const r of s.results) {
+      const g = gapsByPoint(r);
+      for (const x of g) expect(Math.min(...x)).toBe(0);
+      expect(g.at(-1)).toEqual(r.runs.map(x => tenths(x.time) - tenths(r.runs[0].time)));
     }
   });
 });

@@ -25,7 +25,7 @@ export function Horses() {
       <ul className="horses">
         {rows.map(h => (
           <li key={h.id}>
-            <a href={`#/horse/${h.id}`}>
+            <a href={`#horse-${h.id}`}>
               <span className="horses-mark">{note(h.id).mark}</span>
               <span className="horses-name">{h.name}</span>
               <span className="horses-record">{recordLabel(h.runs)}</span>

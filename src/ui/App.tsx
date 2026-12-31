@@ -6,14 +6,21 @@ import { Calendar } from './pages/Calendar';
 import { Card } from './pages/Card';
 import { HorsePage } from './pages/HorsePage';
 import { Horses } from './pages/Horses';
+import { RaceView } from './pages/RaceView';
 import { Result } from './pages/Result';
-import { useRoute } from './router';
+import { parsePath, useRoute } from './router';
 import { GameProvider, useGame } from './store';
 import type { LoadResult } from './storage';
 
 function Page({ path }: { path: string }) {
   const { season, results } = useGame();
-  const [page, arg = ''] = path.split('/');
+  const { page, arg } = parsePath(path);
+  // 結果を見せていないレースは、「次のレース」からも描写の続きへ戻る
+  const raceId = page === 'race' ? arg : page === 'next' ? season.pendingRaceId : null;
+  if (raceId) {
+    const race = raceById(raceId), result = season.results.find(r => r.raceId === raceId);
+    if (race && result) return <RaceView key={race.id} race={race} result={result} />;
+  }
   switch (page) {
     case 'next':
       return season.card ? <Card card={season.card} /> : <Calendar />;
@@ -33,11 +40,11 @@ function Page({ path }: { path: string }) {
 }
 
 function Shell({ saveFailed }: { saveFailed: boolean }) {
-  const { balance } = useGame();
-  const path = useRoute(), page = path.split('/')[0];
+  const { balance, season } = useGame();
+  const path = useRoute(), { page } = parsePath(path);
   const nav: [string, string, string[]][] = [
     ['calendar', 'カレンダー', ['calendar', 'result']],
-    ['next', '次のレース', ['next']],
+    ['next', season.pendingRaceId ? 'レース中' : '次のレース', ['next', 'race']],
     ['horses', '馬の一覧', ['horses', 'horse']],
   ];
   return (
@@ -50,7 +57,7 @@ function Shell({ saveFailed }: { saveFailed: boolean }) {
       <Page path={path} />
       <nav className="bottom" aria-label="メイン">
         {nav.map(([to, label, pages]) => (
-          <a key={to} href={`#/${to}`} aria-current={pages.includes(page) ? 'page' : undefined}>{label}</a>
+          <a key={to} href={`#${to}`} aria-current={pages.includes(page) ? 'page' : undefined}>{label}</a>
         ))}
       </nav>
     </>

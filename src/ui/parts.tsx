@@ -14,7 +14,7 @@ export function GateBadge({ size, gate }: { size: number; gate: number }) {
 
 export const HorseLink = ({ id }: { id: number }) => {
   const { horse } = useGame();
-  return <a className="horse-link" href={`#/horse/${id}`}>{horse(id).name}</a>;
+  return <a className="horse-link" href={`#horse-${id}`}>{horse(id).name}</a>;
 };
 
 export const KindTag = ({ race }: { race: Race }) => <span className={`kind kind-${race.kind}`}>{KIND_LABEL[race.kind]}</span>;

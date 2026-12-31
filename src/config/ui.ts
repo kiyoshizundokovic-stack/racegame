@@ -32,3 +32,18 @@ export const RECENT_RUNS = 3;
 
 /** 出馬表の基準ラップは、この能力値の馬を目安にする */
 export const REFERENCE_STAT = 10;
+
+/** レース描写 */
+export const RACE_VIEW = {
+  secondsPerFurlong: 1,
+  speeds: [1, 2, 4],
+  /** この差(秒)までは等間隔で表す */
+  linearGap: 1.5,
+  /** linearGap の位置(表示領域の高さに対する割合) */
+  linearShare: 0.62,
+  /** linearGap を超えた差の縮め方。大きいほどゆるやか */
+  tailScale: 4,
+  /** マーカーの直径(px)。頭数がこの値以下のとき */
+  markerSizes: [[6, 28], [12, 24], [18, 18]] as [maxSize: number, px: number][],
+  leaders: 5,
+};

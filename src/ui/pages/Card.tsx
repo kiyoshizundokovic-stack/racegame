@@ -41,10 +41,10 @@ function EntryRow({ race, card, entry }: { race: Race; card: RaceCard; entry: Ca
 }
 
 export function Card({ card }: { card: RaceCard }) {
-  const { start, reveal, slip, balance } = useGame();
+  const { start, slip, balance } = useGame();
   const [asking, setAsking] = useState(false);
   const race = getRace(card.raceId), total = totalAmount(slip);
-  const go = () => { start(); reveal(); navigate(`result/${race.id}`); };
+  const go = () => { start(); navigate(`race-${race.id}`); };
   return (
     <main className="with-bar">
       <p className="race-head"><KindTag race={race} /> <span className="muted">{race.size}頭立て</span></p>

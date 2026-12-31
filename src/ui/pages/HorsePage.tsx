@@ -18,7 +18,7 @@ function RunCard({ result, run }: HorseRun) {
   ];
   return (
     <li>
-      <a className="run-card" href={`#/result/${race.id}`}>
+      <a className="run-card" href={`#result-${race.id}`}>
         <span className="run-head">
           <span className={`finish ${run.finish <= 3 ? 'finish-top' : ''}`}><b>{run.finish}</b>着</span>
           <span>

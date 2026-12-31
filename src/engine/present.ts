@@ -1,6 +1,6 @@
 import { CFG } from '../config/sim';
 import type { Race } from '../config/season';
-import { PASSING_POINTS, REFERENCE_STAT } from '../config/ui';
+import { PASSING_POINTS, RACE_VIEW, REFERENCE_STAT } from '../config/ui';
 import { activeSections } from './race';
 import type { RaceResult, Run } from './season';
 
@@ -63,4 +63,21 @@ export function furlongs(race: Pick<Race, 'distance' | 'course'>): Furlong[] {
     const base = i === 0 ? null : CFG.baseLap[race.distance] + (corner ? add(CFG.corner) : 0) + (slope ? add(CFG.slope) : 0);
     return { left, corner, slope, base };
   });
+}
+
+/** 各地点での先頭との差(0.1秒単位)。添字は [スタートを0とした地点][result.runs の並び] */
+export function gapsByPoint(result: RaceResult): number[][] {
+  const n = result.runs[0].cum.length;
+  return Array.from({ length: n + 1 }, (_, i) => {
+    if (i === 0) return result.runs.map(() => 0);
+    const t = result.runs.map(r => tenths(r.cum[i - 1])), lead = Math.min(...t);
+    return t.map(x => x - lead);
+  });
+}
+
+/** 先頭との差(秒)を、表示領域の上端からの割合(0〜1)に変える */
+export function gapToShare(sec: number): number {
+  const { linearGap, linearShare, tailScale } = RACE_VIEW;
+  if (sec <= linearGap) return (sec / linearGap) * linearShare;
+  return linearShare + (1 - linearShare) * (1 - Math.exp(-(sec - linearGap) / tailScale));
 }

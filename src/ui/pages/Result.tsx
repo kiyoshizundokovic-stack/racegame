@@ -100,7 +100,10 @@ export function Result({ race, result }: { race: Race; result: RaceResult }) {
         </table>
       </div>
 
-      {isLatest && <p className="actions"><a className="btn primary" href={finished ? '#/summary' : '#/next'}>{finished ? 'シーズン総括へ' : '次のレースへ'}</a></p>}
+      <p className="actions">
+        <a className="btn" href={`#race-${race.id}`}>レースをもう一度見る</a>
+        {isLatest && <a className="btn primary" href={finished ? '#summary' : '#next'}>{finished ? 'シーズン総括へ' : '次のレースへ'}</a>}
+      </p>
     </main>
   );
 }

@@ -40,7 +40,7 @@ export function Calendar() {
           );
           return (
             <li key={race.id} className={`cal ${done ? 'done' : next ? 'next' : 'future'} cal-${race.kind}`}>
-              {done ? <a href={`#/result/${race.id}`}>{body}</a> : next ? <a href="#/next">{body}</a> : <div>{body}</div>}
+              {done ? <a href={`#result-${race.id}`}>{body}</a> : next ? <a href="#next">{body}</a> : <div>{body}</div>}
             </li>
           );
         })}
