@@ -9,8 +9,8 @@ export function activeSections(distance: number, courseId: CourseId): { corners:
   return { corners: corners.filter(x => x <= last), slopes: slopes.filter(x => x <= last) };
 }
 
-/** flats は、坂・コーナー・乱数などを加える前の基礎ラップ */
-export type SimRunDetail = SimRun & { flats: number[] };
+/** 検証用の内訳。flats は坂・コーナー・乱数などを加える前の基礎ラップ、costs はハロンごとのスタミナ消費 */
+export type SimRunDetail = SimRun & { flats: number[]; costs: number[] };
 
 /**
  * 1レースを計算し、着順に並べて返す。
@@ -24,7 +24,7 @@ export function simulateRace(entries: readonly SimEntry[], distance: number, cou
 
   const field = entries.map(e => ({
     gate: e.gate, s: e.stats, total: 0,
-    laps: [] as number[], cum: [] as number[], flats: [] as number[], events: [] as RaceEvent[],
+    laps: [] as number[], cum: [] as number[], flats: [] as number[], costs: [] as number[], events: [] as RaceEvent[],
     tank: C.stamina.base + C.stamina.perPoint * e.stats.stamina,
     emptyAt: null as number | null, flat: 0, pulled: 0,
     // 参照実装と同じ乱数の使い方(0.5未満なら遅い番号=早い仕掛け)
@@ -34,7 +34,8 @@ export function simulateRace(entries: readonly SimEntry[], distance: number, cou
 
   for (let i = 0; i < n; i++) {
     const left = n - i;
-    const before = field.map(h => h.total);
+    const before = field.map(h => h.total); // 前ハロン終了時の累計
+    const lead = Math.min(...before);
     const isSlope = i > 0 && slopes.includes(left);
     const isCorner = i > 0 && corners.includes(left);
 
@@ -53,7 +54,8 @@ export function simulateRace(entries: readonly SimEntry[], distance: number, cou
         const limit = C.spurt.limitBase - C.spurt.limitPerPoint * s.speed;
         lap = h.flat = Math.max(limit, h.flat - (C.spurt.gainBase + C.spurt.gainPerPoint * s.burst));
       } else { // 以降は減速のみ
-        lap = h.flat = h.flat + (C.spurt.fadeBase - C.spurt.fadePerPoint * s.sustain);
+        const late = h.spurtAt - left >= 2 ? C.spurt.lateFadeFactor : 1; // スパート3ハロン目以降
+        lap = h.flat = h.flat + (C.spurt.fadeBase - C.spurt.fadePerPoint * s.sustain) * late;
       }
       h.flats.push(lap);
 
@@ -66,6 +68,8 @@ export function simulateRace(entries: readonly SimEntry[], distance: number, cou
       let cost = C.stamina.cost * Math.exp((C.stamina.refLap - costLap) * C.stamina.k) + C.stamina.overPacePenalty * over;
       if (isSlope) cost *= C.slope.costBase - C.slope.costPerPoint * s.power;
       if (isCorner) cost *= C.corner.costBase - C.corner.costPerPoint * s.cornering;
+      if (i > 0 && before[idx] === lead) cost *= C.stamina.leaderFactor; // 前ハロン終了時に先頭
+      h.costs.push(cost);
       h.tank -= cost;
 
       // ここから先はタイムだけに加算し、次ハロンの基礎ラップ(flat)には影響させない
@@ -94,7 +98,7 @@ export function simulateRace(entries: readonly SimEntry[], distance: number, cou
 
   return field
     .map(h => ({
-      gate: h.gate, time: h.total, laps: h.laps, cum: h.cum, flats: h.flats,
+      gate: h.gate, time: h.total, laps: h.laps, cum: h.cum, flats: h.flats, costs: h.costs,
       events: h.events, emptyAt: h.emptyAt, pulled: h.pulled, spurtAt: h.spurtAt,
     }))
     .sort((a, b) => a.time - b.time);

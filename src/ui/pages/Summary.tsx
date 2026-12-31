@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CALENDAR, getRace } from '../../config/season';
-import { BET_LABEL } from '../../engine/betting';
+import { BET_RULES } from '../../config/betting';
 import { summarizeBets } from '../../engine/summary';
 import { STAT_KEYS, type StatKey } from '../../engine/types';
 import { GateBadge, HorseLink, raceSpec, recordLabel, runsOf, signedYen, STAT_LABEL, yen } from '../parts';
@@ -50,7 +50,7 @@ export function Summary() {
         <div><dt>回収率</dt><dd>{pct(s.returnRate)}</dd></div>
         <div><dt>的中率</dt><dd>{pct(s.hitRate)}<small> {s.racesBought}レース中{s.racesHit}</small></dd></div>
         <div><dt>最高払戻</dt><dd>{s.best ? yen(s.best.payout) : '−'}
-          {s.best && <small> {getRace(s.best.raceId).name} {BET_LABEL[s.best.type]} {s.best.gates.join('−')} {s.best.odds.toFixed(1)}倍</small>}</dd></div>
+          {s.best && <small> {getRace(s.best.raceId).name} {BET_RULES[s.best.type].label} {s.best.gates.join('−')} {s.best.odds.toFixed(1)}倍</small>}</dd></div>
       </dl>
 
       <h2>G1の勝ち馬</h2>

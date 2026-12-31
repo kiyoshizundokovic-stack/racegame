@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CALENDAR, POINTS, getRace } from '../src/config/season';
-import { isHit, payoutOf, validateBets, type BetLine } from '../src/engine/betting';
+import { box, combine, isHit, payoutOf, validateBets, type BetLine } from '../src/engine/betting';
+import { calcOdds } from '../src/engine/odds';
 import { createRng } from '../src/engine/rng';
 import {
-  assignTrials, balanceOf, isFinished, newSeason, publicResults, revealRace, runRace, selectG1Field, standingsOf, type Season,
+  assignTrials, balanceOf, isFinished, newSeason, publicResults, revealRace, runRace, selectG1Field, skipToBetting, standingsOf, type Season,
 } from '../src/engine/season';
 
 type Buyer = (s: Season) => BetLine[];
@@ -82,10 +83,30 @@ describe('シーズン進行', () => {
   });
 
   it('同じシードなら、馬券の買い方に関係なく同じ結果になる', () => {
-    const bettor = play('t0', s => (s.card!.odds ? [{ type: 'win', gates: [1], amount: 100 }] : []));
+    const bettor = play('t0', s => (s.card!.prob ? [{ type: 'win', gates: [1], amount: 100 }] : []));
     expect(bettor.results).toEqual(seasons[0].results);
     expect(play('t0')).toEqual(seasons[0]);
     expect(seasons[1].results).not.toEqual(seasons[0].results);
+  });
+
+  it('まとめてスキップしても、1レースずつ進めた場合と同じ結果になる', () => {
+    let step = newSeason('t0');
+    for (let done = 0; done <= 11; done++) {
+      const skipped = skipToBetting(step);
+      expect(skipped.results).toEqual(seasons[0].results.slice(0, 11));
+      expect(getRace(skipped.card!.raceId).kind).toBe('trial');
+      expect(skipToBetting(runRace(step)).results.length).toBe(done < 11 ? 11 : 12);
+      if (done === 11) expect(skipped).toEqual(step);
+      step = revealRace(runRace(step));
+    }
+  });
+
+  it('カレンダーの競馬場の内訳', () => {
+    const count = (kind?: string) => Object.fromEntries(['East', 'West', 'South', 'North', 'Center'].map(c =>
+      [c, CALENDAR.filter(r => r.course === c && (!kind || r.kind === kind)).length]));
+    expect(count()).toEqual({ East: 6, West: 6, South: 6, North: 6, Center: 7 });
+    expect(count('g1')).toEqual({ East: 1, West: 1, South: 1, North: 1, Center: 1 });
+    expect(count('trial')).toEqual({ East: 3, West: 3, South: 3, North: 3, Center: 3 });
   });
 
   it('保存を挟んでも同じ続きになる', () => {
@@ -101,14 +122,56 @@ describe('シーズン進行', () => {
 describe('馬券', () => {
   const line = (type: BetLine['type'], gates: number[], amount = 100): BetLine => ({ type, gates, amount });
 
-  it('的中の判定', () => {
+  it('7券種の的中の判定', () => {
     const order = [5, 2, 9, 1];
-    expect(isHit(line('win', [5]), order)).toBe(true);
-    expect(isHit(line('win', [2]), order)).toBe(false);
-    expect(isHit(line('place', [9]), order)).toBe(true);
-    expect(isHit(line('place', [1]), order)).toBe(false);
-    expect(isHit(line('quinella', [2, 5]), order)).toBe(true);
-    expect(isHit(line('quinella', [5, 9]), order)).toBe(false);
+    const hit = (type: BetLine['type'], ...gates: number[]) => isHit({ type, gates }, order);
+    expect([hit('win', 5), hit('win', 2)]).toEqual([true, false]);
+    expect([hit('place', 9), hit('place', 1)]).toEqual([true, false]);
+    expect([hit('quinella', 2, 5), hit('quinella', 5, 9)]).toEqual([true, false]);
+    expect([hit('exacta', 5, 2), hit('exacta', 2, 5)]).toEqual([true, false]);
+    expect([hit('wide', 2, 9), hit('wide', 5, 9), hit('wide', 1, 5)]).toEqual([true, true, false]);
+    expect([hit('trio', 2, 5, 9), hit('trio', 1, 2, 5)]).toEqual([true, false]);
+    expect([hit('trifecta', 5, 2, 9), hit('trifecta', 5, 9, 2), hit('trifecta', 2, 5, 9)]).toEqual([true, false, false]);
+  });
+
+  it('ボックスの点数', () => {
+    const g = [3, 1, 7, 5];
+    const count = (t: BetLine['type'], x = g) => box(t, x).length;
+    expect([count('win'), count('place'), count('quinella'), count('wide'), count('exacta'), count('trio'), count('trifecta')])
+      .toEqual([4, 4, 6, 6, 12, 4, 24]);
+    const all = Array.from({ length: 18 }, (_, i) => i + 1);
+    expect([count('quinella', all), count('exacta', all), count('trio', all), count('trifecta', all)]).toEqual([153, 306, 816, 4896]);
+    expect(box('trio', [1, 2])).toEqual([]);
+  });
+
+  it('フォーメーションの点数。同じ馬を含まず、順不同の券種は重複をまとめる', () => {
+    expect(combine('trio', [[1], [2, 3], [2, 3, 4]])).toEqual([[1, 2, 3], [1, 2, 4], [1, 3, 4]]);
+    expect(combine('trifecta', [[1], [2, 3], [2, 3, 4]])).toEqual([[1, 2, 3], [1, 2, 4], [1, 3, 2], [1, 3, 4]]);
+    expect(combine('exacta', [[1, 2], [1, 2, 3]])).toEqual([[1, 2], [1, 3], [2, 1], [2, 3]]);
+    expect(combine('quinella', [[1, 2], [1, 2, 3]])).toEqual([[1, 2], [1, 3], [2, 3]]);
+    expect(combine('wide', [[4], [4]])).toEqual([]);
+    expect(combine('trio', [[1], [2], []])).toEqual([]);
+  });
+
+  it('7券種の払戻額が、的中した買い目のオッズどおりになる', () => {
+    let s = skipToBetting(newSeason('t0')), n = 0;
+    while (s.card) {
+      const order = seasons[0].results[s.results.length].runs.map(r => r.gate);
+      const o = calcOdds(s.card.prob!), key = (...g: number[]) => g.map(x => x - 1).join('-');
+      const [a, b, c] = order, asc = (...g: number[]) => g.sort((x, y) => x - y);
+      const buy = [line('win', [a]), line('place', [c]), line('quinella', asc(a, b)), line('exacta', [a, b]), line('wide', asc(b, c)), line('trio', asc(a, b, c)), line('trifecta', [a, b, c])];
+      const lose = [line('exacta', [b, a]), line('trifecta', [a, c, b])];
+      s = runRace(s, [...buy, ...lose]);
+      const bets = s.bets.slice(-9);
+      buy.forEach((l, i) => expect(bets[i].payout).toBe(Math.round(100 * o[l.type][key(...l.gates)])));
+      expect(bets.slice(7).map(x => x.payout)).toEqual([0, 0]);
+      const d = s.results.at(-1)!.dividends!;
+      expect(d.map(x => x.type)).toEqual(['win', 'place', 'place', 'place', 'quinella', 'exacta', 'wide', 'wide', 'wide', 'trio', 'trifecta']);
+      for (const l of buy) expect(d.some(x => x.type === l.type && x.gates.join() === l.gates.join())).toBe(true);
+      s = revealRace(s);
+      n++;
+    }
+    expect(n).toBe(20);
   });
 
   it('払戻額は誤差なく計算される', () => {
@@ -132,12 +195,12 @@ describe('馬券', () => {
 
   it('残高は、購入額を引いて払戻を足したものになり、未公開の間は払戻を含まない', () => {
     let s = newSeason('t0');
-    while (!s.card!.odds) s = revealRace(runRace(s));
+    while (!s.card!.prob) s = revealRace(runRace(s));
     let expected = 100_000, hits = 0;
     while (s.card) {
       const order = seasons[0].results[s.results.length].runs.map(r => r.gate);
       const q = [order[0], order[1]].sort((a, b) => a - b);
-      const { odds } = s.card;
+      const odds = calcOdds(s.card.prob!);
       const buy = [line('win', [order[0]], 200), line('place', [order[2]]), line('quinella', q), line('win', [order[1]], 300)];
       s = runRace(s, buy);
       expected -= 700;
@@ -145,8 +208,8 @@ describe('馬券', () => {
       expect(publicResults(s)).toHaveLength(s.results.length - 1);
       expect(() => runRace(s)).toThrow();
       s = revealRace(s);
-      const quin = odds!.quinella.find(x => x.pair[0] === q[0] - 1 && x.pair[1] === q[1] - 1)!.odds;
-      expected += Math.round(200 * odds!.win[order[0] - 1] + 100 * odds!.place[order[2] - 1] + 100 * quin);
+      const quin = odds.quinella[`${q[0] - 1}-${q[1] - 1}`];
+      expected += Math.round(200 * odds.win[order[0] - 1] + 100 * odds.place[order[2] - 1] + 100 * quin);
       expect(balanceOf(s)).toBe(expected);
       hits++;
     }
@@ -156,7 +219,7 @@ describe('馬券', () => {
   it('残高がなくなっても最後まで進められる', () => {
     let first = true;
     const s = play('t1', x => {
-      if (!x.card!.odds || !first) return [];
+      if (!x.card!.prob || !first) return [];
       first = false;
       const loser = seasons[1].results[x.results.length].runs.at(-1)!.gate;
       return [line('win', [loser], 100_000)];

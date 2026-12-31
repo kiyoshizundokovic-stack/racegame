@@ -1,7 +1,7 @@
 import { getRace } from '../../config/season';
-import { comments, first3F, formatSec, formatTime, last3F, marginLabel, passing, tenths } from '../../engine/present';
+import { comments, first3F, formatSec, formatTime, last3F, marginOrWin, passing, tenths } from '../../engine/present';
 import { STAT_KEYS } from '../../engine/types';
-import { GateBadge, KindTag, MarkButton, MemoInput, raceSpec, recordLabel, runsOf, STAT_LABEL, type HorseRun } from '../parts';
+import { GateBadge, KindTag, BackLink, MemoInput, raceSpec, recordLabel, runsOf, STAT_LABEL, type HorseRun } from '../parts';
 import { useGame } from '../store';
 
 function RunCard({ result, run }: HorseRun) {
@@ -9,7 +9,7 @@ function RunCard({ result, run }: HorseRun) {
   const items: [string, React.ReactNode][] = [
     ['馬番', <GateBadge size={race.size} gate={run.gate} />],
     ['人気', run.popularity ?? '−'],
-    ['着差', marginLabel(result, run)],
+    ['着差', marginOrWin(result, run)],
     ['タイム', formatTime(tenths(run.time))],
     ['前半3F', formatSec(first3F(run))],
     ['上がり3F', formatSec(last3F(run))],
@@ -34,14 +34,15 @@ function RunCard({ result, run }: HorseRun) {
   );
 }
 
-export function HorsePage({ id }: { id: number }) {
+export function HorsePage({ id, from }: { id: number; from: string | null }) {
   const { results, points, horse, finished } = useGame();
   const runs = runsOf(results, id);
   return (
     <main>
+      <BackLink from={from} fallback="horses" />
       <h1>{horse(id).name}</h1>
       <p className="horse-summary"><b>{recordLabel(runs)}</b> 累計 <b>{points.get(id)}</b>pt</p>
-      <div className="note-row"><MarkButton id={id} /><MemoInput id={id} /></div>
+      <div className="note-row"><MemoInput id={id} /></div>
       {finished && (
         <>
           <h2>能力</h2>

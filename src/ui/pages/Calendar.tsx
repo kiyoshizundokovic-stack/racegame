@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CALENDAR } from '../../config/season';
-import { Dialog, KindTag, raceSpec } from '../parts';
+import { Dialog, KindTag, raceSpec, SkipPrelims } from '../parts';
 import { useGame } from '../store';
 
 export function NewSeasonButton() {
@@ -24,6 +24,7 @@ export function Calendar() {
     <main>
       <h1>カレンダー</h1>
       <p className="muted">全{CALENDAR.length}レース中 {results.length}レース終了</p>
+      <p className="skip"><SkipPrelims /></p>
       <ol className="calendar">
         {CALENDAR.map((race, i) => {
           const done = results[i], next = i === results.length;

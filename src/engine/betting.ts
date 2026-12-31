@@ -1,10 +1,7 @@
-import { BET_CFG } from '../config/betting';
-import type { Odds } from './types';
+import { BET_CFG, BET_RULES } from '../config/betting';
+import { BET_TYPES, type BetType, type Odds } from './types';
 
-export type BetType = 'win' | 'place' | 'quinella';
-export const BET_LABEL: Record<BetType, string> = { win: '単勝', place: '複勝', quinella: '馬連' };
-
-/** gates は馬番。馬連は小さい順の2頭 */
+/** gates は馬番。順不同の券種は小さい順、馬単と3連単は着順 */
 export interface BetLine {
   type: BetType;
   gates: number[];
@@ -18,18 +15,43 @@ export interface Bet extends BetLine {
   payout: number;
 }
 
-/** odds の並びは馬番順(gate-1)であること */
-export function oddsOf(odds: Odds, type: BetType, gates: readonly number[]): number {
-  if (type !== 'quinella') return odds[type][gates[0] - 1];
-  return odds.quinella.find(q => q.pair[0] === gates[0] - 1 && q.pair[1] === gates[1] - 1)!.odds;
+/** 的中となる買い目とオッズ */
+export type Dividend = Pick<Bet, 'type' | 'gates' | 'odds'>;
+
+const oddsKey = (gates: readonly number[]): string => gates.map(g => g - 1).join('-');
+
+export const oddsOf = (odds: Odds, type: BetType, gates: readonly number[]): number => odds[type][oddsKey(gates)];
+
+/**
+ * 列ごとに選んだ馬から買い目を作る(フォーメーション)。ボックスは全列に同じ馬を渡す。
+ * 同じ馬を2回含むものは除き、順不同の券種では同じ組み合わせを1点にまとめる。
+ */
+export function combine(type: BetType, columns: readonly (readonly number[])[]): number[][] {
+  let rows: number[][] = [[]];
+  for (const col of columns.slice(0, BET_RULES[type].horses)) {
+    rows = rows.flatMap(r => col.filter(g => !r.includes(g)).map(g => [...r, g]));
+  }
+  if (columns.length < BET_RULES[type].horses) return [];
+  if (!BET_RULES[type].ordered) rows.forEach(r => r.sort((a, b) => a - b));
+  const unique = new Map(rows.map(r => [r.join('-'), r]));
+  return [...unique.values()].sort((a, b) => a.reduce((d, g, i) => d || g - b[i], 0));
 }
 
-export function isHit(line: BetLine, orderedGates: readonly number[]): boolean {
-  switch (line.type) {
-    case 'win': return orderedGates[0] === line.gates[0];
-    case 'place': return orderedGates.slice(0, 3).includes(line.gates[0]);
-    case 'quinella': return line.gates.every(g => orderedGates.slice(0, 2).includes(g));
-  }
+export const box = (type: BetType, gates: readonly number[]): number[][] =>
+  combine(type, Array.from({ length: BET_RULES[type].horses }, () => gates));
+
+export function isHit({ type, gates }: Pick<BetLine, 'type' | 'gates'>, orderedGates: readonly number[]): boolean {
+  const { ordered, within } = BET_RULES[type];
+  return ordered ? gates.every((g, i) => orderedGates[i] === g) : gates.every(g => orderedGates.slice(0, within).includes(g));
+}
+
+/** 着順から、全券種の的中となる買い目を並べる */
+export function dividendsOf(odds: Odds, orderedGates: readonly number[]): Dividend[] {
+  return BET_TYPES.flatMap(type => {
+    const { ordered, within } = BET_RULES[type];
+    const hits = ordered ? [orderedGates.slice(0, within)] : box(type, orderedGates.slice(0, within));
+    return hits.map(gates => ({ type, gates, odds: oddsOf(odds, type, gates) }));
+  });
 }
 
 /** オッズは0.1倍単位、購入は100円単位なので、整数で計算して誤差を避ける */
@@ -41,9 +63,11 @@ export const totalAmount = (lines: readonly BetLine[]): number => lines.reduce((
 export function validateBets(lines: readonly BetLine[], size: number, balance: number): string | null {
   for (const b of lines) {
     if (!Number.isSafeInteger(b.amount) || b.amount <= 0 || b.amount % BET_CFG.unit !== 0) return `購入金額は${BET_CFG.unit}円単位で入力してください`;
-    if (b.gates.length !== (b.type === 'quinella' ? 2 : 1)) return '買い目の頭数が正しくありません';
+    const { horses, ordered } = BET_RULES[b.type];
+    if (b.gates.length !== horses) return '買い目の頭数が正しくありません';
     if (b.gates.some(g => !Number.isInteger(g) || g < 1 || g > size)) return '馬番が正しくありません';
-    if (b.type === 'quinella' && b.gates[0] >= b.gates[1]) return '馬連は異なる2頭を選んでください';
+    if (new Set(b.gates).size !== horses) return '同じ馬を2回選ぶことはできません';
+    if (!ordered && b.gates.some((g, i) => i > 0 && g < b.gates[i - 1])) return '買い目の並びが正しくありません';
   }
   return totalAmount(lines) > balance ? '残高が足りません' : null;
 }

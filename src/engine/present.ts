@@ -1,12 +1,12 @@
 import { CFG } from '../config/sim';
 import type { Race } from '../config/season';
-import { COMMENT_CFG, PASSING_POINTS, RACE_VIEW, REFERENCE_STAT } from '../config/ui';
+import { COMMENT_CFG, MARGIN_CFG, PASSING_POINTS, RACE_VIEW, REFERENCE_STAT } from '../config/ui';
 import { activeSections } from './race';
 import type { RaceResult, Run } from './season';
 
 /**
- * 表示用の計算。タイムはすべて「0.1秒単位の整数」に丸めてから差を取るので、
- * 画面上のラップの合計とタイム、着差が必ず一致する。
+ * 表示用の計算。タイムはすべて「0.1秒単位の整数」に丸めてからラップを取るので、
+ * 画面上のラップの合計とタイムが必ず一致する。
  */
 export const tenths = (sec: number): number => Math.round(sec * 10);
 
@@ -37,12 +37,22 @@ export function rankAt(result: RaceResult, run: Run, left: number): number {
 export const passing = (result: RaceResult, run: Run): number[] =>
   PASSING_POINTS.filter(left => left < run.cum.length).map(left => rankAt(result, run, left));
 
-/** 着差。1着馬は2着馬との差をマイナスで示す */
-export function marginLabel(result: RaceResult, run: Run): string {
-  const [first, second] = result.runs;
-  const d = run.finish === 1 ? tenths(first.time) - tenths(second.time) : tenths(run.time) - tenths(first.time);
-  if (d === 0) return '同タイム';
-  return d < 0 ? `−${formatSec(-d)}` : `+${formatSec(d)}`;
+/** 1つ前の馬とのタイム差(秒、丸める前)を着差の表記にする */
+export function marginLabel(diff: number): string {
+  const L = diff / MARGIN_CFG.secondsPerLength;
+  for (const [max, label] of MARGIN_CFG.table) if (L < max) return label;
+  return L < MARGIN_CFG.far ? String(Math.round(L)) : '大差';
+}
+
+/** 着順表の着差。1つ前の着順の馬との差で、1着は「−」 */
+export const marginOf = (result: RaceResult, run: Run): string =>
+  run.finish === 1 ? '−' : marginLabel(run.time - result.runs[run.finish - 2].time);
+
+/** 個別戦績の着差。1着のときは2着馬との差を「クビ差勝ち」のように示す */
+export function marginOrWin(result: RaceResult, run: Run): string {
+  if (run.finish > 1) return marginOf(result, run);
+  const label = marginLabel(result.runs[1].time - run.time);
+  return label === '大差' ? '大差勝ち' : `${label}${/\d/.test(label) ? '馬身' : ''}差勝ち`;
 }
 
 export interface Furlong {
@@ -75,7 +85,7 @@ export function gapsByPoint(result: RaceResult): number[][] {
   });
 }
 
-/** 先頭との差(秒)を、表示領域の上端からの割合(0〜1)に変える */
+/** 先頭との差(秒)を、表示領域の右端からの割合(0〜1)に変える */
 export function gapToShare(sec: number): number {
   const { linearGap, linearShare, tailScale } = RACE_VIEW;
   if (sec <= linearGap) return (sec / linearGap) * linearShare;
