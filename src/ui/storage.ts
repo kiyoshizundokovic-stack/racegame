@@ -1,10 +1,12 @@
 import { CALENDAR, HORSE_COUNT } from '../config/season';
 import { MARKS, type Mark } from '../config/ui';
-import type { BetLine } from '../engine/betting';
+import type { Bet, BetLine } from '../engine/betting';
+import { BET_TYPES } from '../engine/types';
 import type { Season } from '../engine/season';
 
 const KEY = 'keiba-game/save';
-export const SAVE_VERSION = 1;
+/** 2: コース、レース計算、券種の変更(変更指示書01) */
+export const SAVE_VERSION = 2;
 
 export interface SaveData {
   version: typeof SAVE_VERSION;
@@ -20,7 +22,19 @@ export interface SaveData {
 export type LoadResult =
   | { status: 'empty' }
   | { status: 'ok'; data: SaveData }
+  /** 旧版のデータ。続きからは遊べない */
+  | { status: 'outdated'; raw: string }
   | { status: 'broken'; raw: string; reason: string };
+
+/** 馬券は点数が多くなるので、保存するときだけ短い形にする */
+type PackedBet = [raceIndex: number, typeIndex: number, gates: number[], amount: number, odds: number, payout: number];
+const packBet = (b: Bet): PackedBet =>
+  [CALENDAR.findIndex(r => r.id === b.raceId), BET_TYPES.indexOf(b.type), b.gates, b.amount, b.odds, b.payout];
+const unpackBet = ([race, type, gates, amount, odds, payout]: PackedBet): Bet =>
+  ({ raceId: CALENDAR[race].id, type: BET_TYPES[type], gates, amount, odds, payout });
+
+export const serialize = (d: SaveData): string =>
+  JSON.stringify({ ...d, season: { ...d.season, bets: d.season.bets.map(packBet) } });
 
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
@@ -42,8 +56,10 @@ function problemOf(d: any): string | null {
 export function parseSave(raw: string): LoadResult {
   try {
     const data = JSON.parse(raw);
+    if (typeof data?.version === 'number' && data.version < SAVE_VERSION) return { status: 'outdated', raw };
     const reason = problemOf(data);
-    return reason ? { status: 'broken', raw, reason } : { status: 'ok', data };
+    if (reason) return { status: 'broken', raw, reason };
+    return { status: 'ok', data: { ...data, season: { ...data.season, bets: data.season.bets.map(unpackBet) } } };
   } catch {
     return { status: 'broken', raw, reason: 'データを読み取れません' };
   }
@@ -58,7 +74,7 @@ export function loadSave(): LoadResult {
 /** 保存できたら true */
 export function writeSave(data: SaveData): boolean {
   try {
-    localStorage.setItem(KEY, JSON.stringify(data));
+    localStorage.setItem(KEY, serialize(data));
     return true;
   } catch {
     return false;

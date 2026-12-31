@@ -5,7 +5,7 @@ import { formatTime, furlongs, gapsByPoint, gapToShare, marginLabel, marginOf, m
 import { newSeason, revealRace, runRace } from '../src/engine/season';
 // @ts-ignore 仕様書から抜き出したJavaScript
 import * as ref from './reference.js';
-import { parseSave, SAVE_VERSION } from '../src/ui/storage';
+import { parseSave, SAVE_VERSION, serialize, type SaveData } from '../src/ui/storage';
 
 let s = newSeason('present');
 while (s.card) s = revealRace(runRace(s));
@@ -77,14 +77,22 @@ describe('表示用の計算', () => {
 });
 
 describe('保存データの読み込み', () => {
-  const raw = JSON.stringify({ version: SAVE_VERSION, season: s, memos: { 3: 'メモ' }, marks: { 3: '消' }, slip: [] });
-  it('正しいデータは読み込める', () => {
+  const season = { ...s, bets: [
+    { raceId: 'trial-1-1', type: 'win' as const, gates: [3], amount: 200, odds: 4.5, payout: 900 },
+    { raceId: 'g1-5', type: 'trifecta' as const, gates: [18, 1, 7], amount: 100, odds: 12345.6, payout: 0 },
+  ] };
+  const data: SaveData = { version: SAVE_VERSION, season, memos: { 3: 'メモ' }, marks: { 3: '消' }, slip: [] };
+  const raw = serialize(data);
+  it('保存して読み込むと、同じデータに戻る', () => {
     expect(CALENDAR).toHaveLength(s.results.length);
-    const r = parseSave(raw);
-    expect(r.status === 'ok' && r.data.season).toEqual(s);
+    expect(parseSave(raw)).toEqual({ status: 'ok', data });
   });
-  it('壊れたデータや違う版は、元の文字列を残したまま知らせる', () => {
-    for (const bad of ['{', 'null', '{}', raw.replace('"version":1', '"version":99'), raw.replace('"horses":[', '"horses":[],"x":[')]) {
+  it('旧版のデータは、元の文字列を残したまま旧版として知らせる', () => {
+    const old = JSON.stringify({ version: 1, season: {}, notes: {}, slip: [] });
+    expect(parseSave(old)).toEqual({ status: 'outdated', raw: old });
+  });
+  it('壊れたデータや未知の版は、元の文字列を残したまま知らせる', () => {
+    for (const bad of ['{', 'null', '{}', raw.replace('"version":2', '"version":99'), raw.replace('"horses":[', '"horses":[],"x":[')]) {
       expect(parseSave(bad)).toMatchObject({ status: 'broken', raw: bad });
     }
   });

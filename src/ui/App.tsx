@@ -75,8 +75,8 @@ function Welcome({ startNew }: { startNew: (seed?: string) => void }) {
       <h1>競馬予想ゲーム</h1>
       <p>36頭の1シーズン、全31レースを追いかけます。能力は見えません。戦績とラップから読み取り、馬券を買ってください。</p>
       <ul>
-        <li>最初の11レースは観戦だけです。</li>
-        <li>続く20レースで、単勝・複勝・馬連を買えます。</li>
+        <li>最初の11レースは観戦だけです。まとめてスキップもできます。</li>
+        <li>続く20レースで、単勝から3連単まで7種類の馬券を買えます。</li>
         <li>{yen(BET_CFG.initialBalance)}から始め、最終戦後の残高がスコアになります。</li>
       </ul>
       <button type="button" className="btn primary big" onClick={() => startNew(seed)}>シーズンを始める</button>
@@ -90,20 +90,24 @@ function Welcome({ startNew }: { startNew: (seed?: string) => void }) {
   );
 }
 
-function Broken({ load, startNew }: { load: Extract<LoadResult, { status: 'broken' }>; startNew: () => void }) {
+/** 続きから遊べない保存データがあるとき。確認するまで消さない */
+function Unplayable({ load, startNew }: { load: Extract<LoadResult, { status: 'broken' | 'outdated' }>; startNew: () => void }) {
   const [asking, setAsking] = useState(false);
+  const old = load.status === 'outdated';
   return (
     <main className="welcome">
-      <h1>保存データを読み込めません</h1>
-      <p>{load.reason}。データはまだ消していません。</p>
+      <h1>{old ? '前の版の保存データがあります' : '保存データを読み込めません'}</h1>
+      <p>{old
+        ? 'ゲームの更新でコースとレースの計算が変わったため、このシーズンの続きは遊べません。新しいシーズンから始めてください。'
+        : `${load.reason}。`}データはまだ消していません。</p>
       <details><summary>保存データの中身を表示する</summary><textarea readOnly value={load.raw} rows={8} aria-label="保存データ" /></details>
       <p className="actions">
-        <button type="button" className="btn" onClick={() => window.location.reload()}>もう一度読み込む</button>
-        <button type="button" className="btn danger" onClick={() => setAsking(true)}>消して新しく始める</button>
+        {!old && <button type="button" className="btn" onClick={() => window.location.reload()}>もう一度読み込む</button>}
+        <button type="button" className={`btn ${old ? 'primary' : 'danger'}`} onClick={() => setAsking(true)}>新しいシーズンを始める</button>
       </p>
       {asking && (
-        <Dialog title="保存データを消しますか？" ok="消して始める" danger onOk={startNew} onClose={() => setAsking(false)}>
-          <p>読み込めなかったデータを消し、新しいシーズンを始めます。元に戻せません。</p>
+        <Dialog title="今の保存データを消しますか？" ok="消して始める" danger onOk={startNew} onClose={() => setAsking(false)}>
+          <p>{old ? '前の版の' : '読み込めなかった'}データを消し、新しいシーズンを始めます。元に戻せません。</p>
         </Dialog>
       )}
     </main>
@@ -111,8 +115,8 @@ function Broken({ load, startNew }: { load: Extract<LoadResult, { status: 'broke
 }
 
 export const App = () => (
-  <GameProvider fallback={(load, startNew) => load.status === 'broken'
-    ? <Broken load={load} startNew={() => startNew()} /> : <Welcome startNew={startNew} />}>
+  <GameProvider fallback={(load, startNew) => load.status === 'broken' || load.status === 'outdated'
+    ? <Unplayable load={load} startNew={() => startNew()} /> : <Welcome startNew={startNew} />}>
     {saveFailed => <Shell saveFailed={saveFailed} />}
   </GameProvider>
 );
