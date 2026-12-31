@@ -1,6 +1,6 @@
 import { CFG } from '../config/sim';
 import type { Race } from '../config/season';
-import { PASSING_POINTS, RACE_VIEW, REFERENCE_STAT } from '../config/ui';
+import { COMMENT_CFG, PASSING_POINTS, RACE_VIEW, REFERENCE_STAT } from '../config/ui';
 import { activeSections } from './race';
 import type { RaceResult, Run } from './season';
 
@@ -80,4 +80,20 @@ export function gapToShare(sec: number): number {
   const { linearGap, linearShare, tailScale } = RACE_VIEW;
   if (sec <= linearGap) return (sec / linearGap) * linearShare;
   return linearShare + (1 - linearShare) * (1 - Math.exp(-(sec - linearGap) / tailScale));
+}
+
+/** 7.7 短評。実際に起きたことだけから、優先順に最大2つ */
+export function comments(result: RaceResult, run: Run): string[] {
+  const C = COMMENT_CFG;
+  const blocked = (from: number, to: number) => run.events.some(e => e.type === 'blocked' && e.left <= from && e.left >= to);
+  const closing = (r: Run) => r.time - r.cum[r.cum.length - 4];
+  const rules: [boolean, string][] = [
+    [run.events.some(e => e.type === 'late'), '出遅れる'],
+    [blocked(C.straightLeft, 1), '直線で詰まる'],
+    [blocked(C.cornerLeft, C.straightLeft + 1), 'コーナーで包まれる'],
+    [run.pulled >= C.pulled, '折り合いを欠く'],
+    [run.finish >= C.fastestButFinish && result.runs.every(r => closing(r) >= closing(run)), '上がり最速も届かず'],
+    [rankAt(result, run, C.fadeLeft) <= C.fadeRank && run.finish > result.runs.length / 2, '直線で失速'],
+  ];
+  return rules.filter(([hit]) => hit).slice(0, C.max).map(([, text]) => text);
 }

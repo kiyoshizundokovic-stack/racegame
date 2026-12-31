@@ -8,12 +8,13 @@ import { HorsePage } from './pages/HorsePage';
 import { Horses } from './pages/Horses';
 import { RaceView } from './pages/RaceView';
 import { Result } from './pages/Result';
+import { Summary } from './pages/Summary';
 import { parsePath, useRoute } from './router';
 import { GameProvider, useGame } from './store';
 import type { LoadResult } from './storage';
 
 function Page({ path }: { path: string }) {
-  const { season, results } = useGame();
+  const { season, results, finished } = useGame();
   const { page, arg } = parsePath(path);
   // 結果を見せていないレースは、「次のレース」からも描写の続きへ戻る
   const raceId = page === 'race' ? arg : page === 'next' ? season.pendingRaceId : null;
@@ -23,7 +24,7 @@ function Page({ path }: { path: string }) {
   }
   switch (page) {
     case 'next':
-      return season.card ? <Card card={season.card} /> : <Calendar />;
+      return season.card ? <Card card={season.card} /> : <Summary />;
     case 'horses':
       return <Horses />;
     case 'horse': {
@@ -34,17 +35,20 @@ function Page({ path }: { path: string }) {
       const race = raceById(arg), result = results.find(r => r.raceId === arg);
       return race && result ? <Result race={race} result={result} /> : <Calendar />;
     }
+    case 'summary':
+      return finished ? <Summary /> : <Calendar />;
     default:
       return <Calendar />;
   }
 }
 
 function Shell({ saveFailed }: { saveFailed: boolean }) {
-  const { balance, season } = useGame();
+  const { balance, season, finished } = useGame();
   const path = useRoute(), { page } = parsePath(path);
   const nav: [string, string, string[]][] = [
     ['calendar', 'カレンダー', ['calendar', 'result']],
-    ['next', season.pendingRaceId ? 'レース中' : '次のレース', ['next', 'race']],
+    finished ? ['summary', '総括', ['summary', 'next']]
+      : ['next', season.pendingRaceId ? 'レース中' : '次のレース', ['next', 'race']],
     ['horses', '馬の一覧', ['horses', 'horse']],
   ];
   return (

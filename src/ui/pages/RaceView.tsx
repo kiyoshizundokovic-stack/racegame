@@ -100,7 +100,7 @@ export function RaceView({ race, result }: { race: Race; result: RaceResult }) {
           })}
         </div>
       </div>
-      <p className="muted small">上ほど前。点線は先頭から{RACE_VIEW.linearGap}秒差。左右の位置は順位に関係しません</p>
+      <p className="muted small">点線は{RACE_VIEW.linearGap}秒差。左右の位置は順位に関係しません</p>
 
       <div className="race-controls">
         {ended ? <button type="button" className="btn primary" onClick={() => navigate(`result-${race.id}`)}>結果を見る</button> : (

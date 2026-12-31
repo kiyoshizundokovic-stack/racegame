@@ -1,5 +1,5 @@
 import type { Race } from '../../config/season';
-import { first3F, formatSec, formatTime, furlongs, last3F, marginLabel, passing, raceLaps, runLaps, tenths } from '../../engine/present';
+import { comments, first3F, formatSec, formatTime, furlongs, last3F, marginLabel, passing, raceLaps, runLaps, tenths } from '../../engine/present';
 import { BET_LABEL, oddsOf, totalAmount, type BetLine } from '../../engine/betting';
 import type { RaceResult } from '../../engine/season';
 import { GateBadge, HorseLink, KindTag, raceSpec, SectionMarks, signedYen, yen } from '../parts';
@@ -58,7 +58,8 @@ export function Result({ race, result }: { race: Race; result: RaceResult }) {
         <table className="order">
           <thead><tr>
             <th scope="col">着</th><th scope="col" className="stick">馬名</th><th scope="col">タイム</th><th scope="col">着差</th>
-            <th scope="col">通過順</th><th scope="col">前半3F</th><th scope="col">上がり3F</th><th scope="col">人気</th>
+            <th scope="col">通過順</th><th scope="col">前半3F</th><th scope="col">上がり3F</th><th scope="col">人気</th><th scope="col" className="left">短評</th>
+            {finished && <><th scope="col">スパート開始</th><th scope="col">スタミナ切れ</th></>}
           </tr></thead>
           <tbody>
             {result.runs.map(r => (
@@ -67,7 +68,8 @@ export function Result({ race, result }: { race: Race; result: RaceResult }) {
                 <th scope="row" className="stick"><GateBadge size={race.size} gate={r.gate} /><HorseLink id={r.horseId} /></th>
                 <td>{formatTime(tenths(r.time))}</td><td>{marginLabel(result, r)}</td>
                 <td>{passing(result, r).join('-')}</td><td>{formatSec(first3F(r))}</td><td>{formatSec(last3F(r))}</td>
-                <td>{r.popularity ?? '−'}</td>
+                <td>{r.popularity ?? '−'}</td><td className="left">{comments(result, r).join('、')}</td>
+                {finished && <><td>残り{r.spurtAt}F</td><td>{r.emptyAt === null ? 'なし' : `残り${r.emptyAt}F`}</td></>}
               </tr>
             ))}
           </tbody>

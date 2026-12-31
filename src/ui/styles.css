@@ -191,7 +191,7 @@ main.race { padding-top: .6rem; max-width: 620px; }
 .race-now { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; padding: .3rem 0; font-size: .88rem; }
 .race-now b { font-size: 1.1rem; }
 .race-section { font-weight: 700; color: var(--green); }
-.field { height: min(42vh, 420px); min-height: 230px; padding: calc(var(--marker) / 2 + 6px) 4px; background: var(--turf); border-radius: 6px; }
+.field { height: min(38vh, 420px); min-height: 230px; padding: calc(var(--marker) / 2 + 6px) 4px; background: var(--turf); border-radius: 6px; }
 .field-inner { position: relative; height: 100%; }
 .gap-line { position: absolute; inset: auto 0; border-top: 1px dashed #fffa; }
 .marker { position: absolute; width: var(--marker); height: var(--marker); transform: translate(-50%, -50%); font-size: calc(var(--marker) * .36 + 4px); letter-spacing: -.04em; }
@@ -200,3 +200,22 @@ main.race { padding-top: .6rem; max-width: 620px; }
 .leaders { display: grid; grid-template: repeat(3, auto) / 1fr 1fr; grid-auto-flow: column; min-height: 5.7rem; align-content: start; }
 .leaders li { display: flex; align-items: center; gap: .5rem; padding: .1rem 0; font-size: .88rem; font-weight: 600; white-space: nowrap; }
 .my-bets span { display: inline-block; margin-right: .7rem; }
+
+.comment { display: block; margin-top: .45rem; font-size: .85rem; font-weight: 600; }
+.score { display: flex; flex-direction: column; margin: .8rem 0; }
+.score b { font-family: var(--serif); font-size: 2.5rem; line-height: 1.2; }
+.totals { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem 1rem; padding: .7rem; background: var(--paper); border-block: 1px solid var(--line); }
+.totals dd { font-weight: 700; font-size: 1.1rem; }
+.totals small { font-weight: 400; font-size: .75rem; color: var(--muted); }
+.g1-winners { background: var(--paper); border-bottom: 1px solid var(--line); }
+.g1-winners li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem 1rem; padding: .5rem .6rem; }
+.g1-winners li + li { border-top: 1px solid var(--line); }
+.sort { min-height: 36px; padding: 0 .1rem; border: 0; background: none; font-size: .74rem; text-decoration: underline; text-underline-offset: 3px; }
+.stat-high { color: var(--red); font-weight: 700; }
+.stat-low { color: var(--muted); }
+.ability { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .3rem 1.2rem; }
+.ability div { display: grid; grid-template-columns: 5.2rem 1fr; align-items: center; }
+.ability dd { position: relative; padding-right: .3rem; text-align: right; font-size: .85rem; font-weight: 700; background: #dfe3db; }
+.ability dd span { position: absolute; inset: 0 auto 0 0; z-index: 0; background: #a9ccb5; }
+.ability dd { isolation: isolate; }
+.ability dd span { z-index: -1; }

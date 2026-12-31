@@ -47,3 +47,15 @@ export const RACE_VIEW = {
   markerSizes: [[6, 28], [12, 24], [18, 18]] as [maxSize: number, px: number][],
   leaders: 5,
 };
+
+/** 短評の条件 */
+export const COMMENT_CFG = {
+  max: 2,
+  /** 残りこのハロン以内の不利は「直線で詰まる」、それより前は「コーナーで包まれる」 */
+  straightLeft: 2,
+  cornerLeft: 4,
+  pulled: 0.5,
+  fastestButFinish: 4,
+  fadeLeft: 3,
+  fadeRank: 3,
+};

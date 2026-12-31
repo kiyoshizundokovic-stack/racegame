@@ -3,6 +3,7 @@ import { KIND_LABEL, type Race } from '../config/season';
 import { gateColor, MARKS, MEMO_MAX } from '../config/ui';
 import { furlongs } from '../engine/present';
 import type { RaceResult, Run } from '../engine/season';
+import type { StatKey } from '../engine/types';
 import { useGame } from './store';
 
 export const yen = (n: number) => `${n.toLocaleString('ja-JP')}円`;
@@ -89,3 +90,8 @@ export function Dialog({ title, children, ok, onOk, onClose, danger }: {
     </dialog>
   );
 }
+
+export const STAT_LABEL: Record<StatKey, string> = {
+  speed: 'スピード', stamina: 'スタミナ', power: 'パワー', cornering: 'コーナリング', start: 'スタート',
+  cruise: '追走力', control: '操縦性', burst: '瞬発力', sustain: '持続力', endurance: '持久力',
+};
