@@ -12,3 +12,8 @@ npm run build      # 公開用ファイルを dist/ に出力(サブパス配下
 ```
 
 係数、レース、オッズ、表示の設定は `src/config/` にまとまっています。
+
+## 公開
+
+`main` に取り込むと、`.github/workflows/pages.yml` がテストとビルドを行い、GitHub Pages へ公開します。
+初回だけ、リポジトリの Settings → Pages で Source を「GitHub Actions」にしてください。
