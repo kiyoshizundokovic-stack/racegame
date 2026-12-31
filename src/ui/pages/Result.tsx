@@ -1,6 +1,7 @@
 import type { Race } from '../../config/season';
-import { comments, first3F, formatSec, formatTime, furlongs, last3F, marginLabel, passing, raceLaps, runLaps, tenths } from '../../engine/present';
-import { BET_LABEL, oddsOf, totalAmount, type BetLine } from '../../engine/betting';
+import { comments, first3F, formatSec, formatTime, furlongs, last3F, marginOf, passing, raceLaps, runLaps, tenths } from '../../engine/present';
+import { BET_RULES } from '../../config/betting';
+import { totalAmount } from '../../engine/betting';
 import type { RaceResult } from '../../engine/season';
 import { GateBadge, HorseLink, KindTag, raceSpec, SectionMarks, signedYen, yen } from '../parts';
 import { useGame } from '../store';
@@ -14,14 +15,9 @@ function LapHeads({ race }: { race: Race }) {
 
 function Payouts({ race, result }: { race: Race; result: RaceResult }) {
   const { season } = useGame();
-  if (!result.odds) return null;
+  if (!result.dividends) return null;
   const bets = season.bets.filter(b => b.raceId === race.id);
   const spent = totalAmount(bets), back = bets.reduce((a, b) => a + b.payout, 0);
-  const [a, b, c] = result.runs.map(r => r.gate);
-  const winners: Omit<BetLine, 'amount'>[] = [
-    { type: 'win', gates: [a] }, ...[a, b, c].map(g => ({ type: 'place' as const, gates: [g] })),
-    { type: 'quinella', gates: [a, b].sort((x, y) => x - y) },
-  ];
   return (
     <>
       <h2>払戻</h2>
@@ -30,7 +26,7 @@ function Payouts({ race, result }: { race: Race; result: RaceResult }) {
           <ul className="slip">
             {bets.map((x, i) => (
               <li key={i} className={x.payout > 0 ? 'hit' : 'miss'}>
-                <span className="slip-type">{BET_LABEL[x.type]}</span><BetGates size={race.size} line={x} />
+                <span className="slip-type">{BET_RULES[x.type].label}</span><BetGates size={race.size} line={x} />
                 <span className="muted">{x.odds.toFixed(1)}倍 × {yen(x.amount)}</span>
                 <span className="slip-amount">{x.payout > 0 ? <b>的中 {yen(x.payout)}</b> : 'はずれ'}</span>
               </li>
@@ -39,8 +35,8 @@ function Payouts({ race, result }: { race: Race; result: RaceResult }) {
           <p className="settle">購入 {yen(spent)} 払戻 {yen(back)} <b className={back >= spent ? 'plus' : 'minus'}>収支 {signedYen(back - spent)}</b></p>
         </>
       )}
-      <p className="muted small dividends">確定オッズ: {winners.map((w, i) => (
-        <span key={i}>{BET_LABEL[w.type]} {w.gates.join('−')} <b>{oddsOf(result.odds!, w.type, w.gates).toFixed(1)}倍</b></span>
+      <p className="muted small dividends">確定オッズ: {result.dividends.map((w, i) => (
+        <span key={i}>{BET_RULES[w.type].label} {w.gates.join('−')} <b>{w.odds.toFixed(1)}倍</b></span>
       ))}</p>
     </>
   );
@@ -66,7 +62,7 @@ export function Result({ race, result }: { race: Race; result: RaceResult }) {
               <tr key={r.gate}>
                 <td className="num"><b>{r.finish}</b></td>
                 <th scope="row" className="stick"><GateBadge size={race.size} gate={r.gate} /><HorseLink id={r.horseId} /></th>
-                <td>{formatTime(tenths(r.time))}</td><td>{marginLabel(result, r)}</td>
+                <td>{formatTime(tenths(r.time))}</td><td>{marginOf(result, r)}</td>
                 <td>{passing(result, r).join('-')}</td><td>{formatSec(first3F(r))}</td><td>{formatSec(last3F(r))}</td>
                 <td>{r.popularity ?? '−'}</td><td className="left">{comments(result, r).join('、')}</td>
                 {finished && <><td>残り{r.spurtAt}F</td><td>{r.emptyAt === null ? 'なし' : `残り${r.emptyAt}F`}</td></>}

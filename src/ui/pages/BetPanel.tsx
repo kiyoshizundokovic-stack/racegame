@@ -1,5 +1,7 @@
-import { BET_CFG } from '../../config/betting';
-import { BET_LABEL, oddsOf, payoutOf, totalAmount, validateBets, type Bet, type BetLine, type BetType } from '../../engine/betting';
+import { BET_CFG, BET_RULES } from '../../config/betting';
+import { oddsOf, payoutOf, totalAmount, validateBets, type Bet, type BetLine } from '../../engine/betting';
+import { oddsFromProb } from '../../engine/odds';
+import type { BetType } from '../../engine/types';
 import type { RaceCard } from '../../engine/season';
 import { GateBadge, yen } from '../parts';
 import { useGame } from '../store';
@@ -21,7 +23,7 @@ export function BetGates({ size, line }: { size: number; line: Pick<Bet, 'gates'
 
 export function BetPanel({ card }: { card: RaceCard }) {
   const { balance, slip, setSlip, input, setInput, horse } = useGame();
-  const size = card.entries.length, odds = card.odds!;
+  const size = card.entries.length, odds = oddsFromProb(card.prob!);
   const rest = balance - totalAmount(slip);
 
   if (balance < BET_CFG.unit) return <p>残高が{BET_CFG.unit}円未満のため、馬券は買えません。レースは最後まで観戦できます。</p>;
@@ -49,7 +51,7 @@ export function BetPanel({ card }: { card: RaceCard }) {
     <div className="bet-panel">
       <div className="segmented" role="group" aria-label="券種">
         {TYPES.map(t => (
-          <button key={t} type="button" aria-pressed={input.type === t} onClick={() => setInput({ type: t })}>{BET_LABEL[t]}</button>
+          <button key={t} type="button" aria-pressed={input.type === t} onClick={() => setInput({ type: t })}>{BET_RULES[t].label}</button>
         ))}
       </div>
 
@@ -91,11 +93,11 @@ export function BetPanel({ card }: { card: RaceCard }) {
         <ul className="slip">
           {slip.map(l => (
             <li key={`${l.type}${l.gates.join()}`}>
-              <span className="slip-type">{BET_LABEL[l.type]}</span>
+              <span className="slip-type">{BET_RULES[l.type].label}</span>
               <BetGates size={size} line={l} />
               <span className="muted">{oddsOf(odds, l.type, l.gates).toFixed(1)}倍</span>
               <span className="slip-amount">{yen(l.amount)}</span>
-              <button type="button" aria-label={`${BET_LABEL[l.type]} ${l.gates.join('−')} を取り消す`} onClick={() => setSlip(slip.filter(x => x !== l))}>✕</button>
+              <button type="button" aria-label={`${BET_RULES[l.type].label} ${l.gates.join('−')} を取り消す`} onClick={() => setSlip(slip.filter(x => x !== l))}>✕</button>
             </li>
           ))}
         </ul>

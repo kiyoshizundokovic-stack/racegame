@@ -1,11 +1,11 @@
 import { BET_CFG } from '../config/betting';
 import { BETTABLE, CALENDAR, HORSE_COUNT, POINTS, PRIORITY_PLACES, getRace, type Race } from '../config/season';
-import { isHit, oddsOf, payoutOf, validateBets, type Bet, type BetLine } from './betting';
+import { dividendsOf, isHit, oddsOf, payoutOf, validateBets, type Bet, type BetLine, type Dividend } from './betting';
 import { drawTraining, generateHorses } from './horse';
-import { calcOdds, popularityRanks, winProbabilities } from './odds';
+import { oddsFromProb, popularityRanks, winProbabilities } from './odds';
 import { simulateRace } from './race';
 import { rngFor, shuffle } from './rng';
-import type { Horse, Odds, Rng, SimRun, Training } from './types';
+import type { Horse, Rng, SimRun, Training } from './types';
 
 export interface CardEntry {
   horseId: number;
@@ -19,7 +19,8 @@ export interface CardEntry {
 export interface RaceCard {
   raceId: string;
   entries: CardEntry[];
-  odds: Odds | null;
+  /** 馬番順の勝率。オッズはここから求める。馬券のないレースは null */
+  prob: number[] | null;
 }
 
 export interface Run extends SimRun, CardEntry {
@@ -31,7 +32,8 @@ export interface Run extends SimRun, CardEntry {
 export interface RaceResult {
   raceId: string;
   runs: Run[];
-  odds: Odds | null;
+  /** 的中となる買い目とオッズ。馬券のないレースは null */
+  dividends: Dividend[] | null;
 }
 
 export interface Season {
@@ -128,14 +130,13 @@ function prepareCard(s: Season): Season {
   const rng = rngFor(s.seed, `card/${race.id}`);
   const entries: CardEntry[] = shuffle(fields[race.id], rng)
     .map((horseId, i) => ({ horseId, gate: i + 1, training: drawTraining(rng), popularity: null }));
-  let odds: Odds | null = null;
+  let prob: number[] | null = null;
   if (BETTABLE[race.kind]) {
-    const p = winProbabilities(entries.map(e => ({ training: e.training, history: historyOf(s.results, e.horseId) })), race.distance);
-    const ranks = popularityRanks(p);
+    prob = winProbabilities(entries.map(e => ({ training: e.training, history: historyOf(s.results, e.horseId) })), race.distance);
+    const ranks = popularityRanks(prob);
     entries.forEach((e, i) => { e.popularity = ranks[i]; });
-    odds = calcOdds(p);
   }
-  return { ...s, fields, card: { raceId: race.id, entries, odds } };
+  return { ...s, fields, card: { raceId: race.id, entries, prob } };
 }
 
 function historyOf(results: readonly RaceResult[], horseId: number): { distance: number; points: number }[] {
@@ -157,7 +158,7 @@ export function runRace(s: Season, lines: readonly BetLine[] = []): Season {
   if (s.pendingRaceId) throw new Error('結果を表示していないレースがあります');
   if (!s.card) throw new Error('シーズンは終了しています');
   const { card } = s, race = getRace(card.raceId);
-  if (lines.length > 0 && !card.odds) throw new Error('このレースの馬券は発売していません');
+  if (lines.length > 0 && !card.prob) throw new Error('このレースの馬券は発売していません');
   const problem = validateBets(lines, card.entries.length, balanceOf(s));
   if (problem) throw new Error(problem);
 
@@ -165,16 +166,17 @@ export function runRace(s: Season, lines: readonly BetLine[] = []): Season {
   const sim = simulateRace(
     card.entries.map(e => ({ stats: stats.get(e.horseId)!, gate: e.gate, training: e.training })),
     race.distance, race.course, rngFor(s.seed, `race/${race.id}`));
-  const runs: Run[] = sim.map(({ flats: _, ...run }, i) => ({
+  const runs: Run[] = sim.map(({ flats: _f, costs: _c, ...run }, i) => ({
     ...card.entries[run.gate - 1], ...run, finish: i + 1, points: POINTS[race.kind][i] ?? 0,
   }));
   const order = runs.map(r => r.gate);
+  const table = card.prob && oddsFromProb(card.prob);
   const bets: Bet[] = lines.map(b => {
-    const odds = oddsOf(card.odds!, b.type, b.gates);
+    const odds = oddsOf(table!, b.type, b.gates);
     return { ...b, raceId: race.id, odds, payout: isHit(b, order) ? payoutOf(b.amount, odds) : 0 };
   });
   return {
-    ...s, results: [...s.results, { raceId: race.id, runs, odds: card.odds }],
+    ...s, results: [...s.results, { raceId: race.id, runs, dividends: table && dividendsOf(table, order) }],
     bets: [...s.bets, ...bets], pendingRaceId: race.id,
   };
 }
@@ -182,6 +184,13 @@ export function runRace(s: Season, lines: readonly BetLine[] = []): Season {
 /** 結果を公開し、次のレースの出馬表を用意する */
 export function revealRace(s: Season): Season {
   return s.pendingRaceId ? prepareCard({ ...s, pendingRaceId: null }) : s;
+}
+
+/** 残っている新馬戦と未勝利戦をすべて計算し、最初の馬券発売レースの前まで進める */
+export function skipToBetting(s: Season): Season {
+  let x = revealRace(s);
+  while (x.card && !BETTABLE[getRace(x.card.raceId).kind]) x = revealRace(runRace(x));
+  return x;
 }
 
 /** 画面に出してよい結果だけを返す */

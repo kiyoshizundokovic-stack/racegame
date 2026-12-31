@@ -5,7 +5,7 @@ import { drawTraining, generateHorses, generateStats, isValidStats } from '../sr
 import { calcOdds, popularityRanks, winProbabilities } from '../src/engine/odds';
 import { simulateRace } from '../src/engine/race';
 import { createRng } from '../src/engine/rng';
-import { STAT_KEYS, type CourseId, type Training } from '../src/engine/types';
+import { BET_TYPES, STAT_KEYS, type CourseId, type Training } from '../src/engine/types';
 // @ts-ignore 仕様書から抜き出したJavaScript
 import * as ref from './reference.js';
 
@@ -58,7 +58,7 @@ describe('レース計算', () => {
   it('参照実装と完全に同じ結果になる(全距離×全コース)', () => {
     for (const d of distances) for (const c of courses) for (const size of [6, 12, 18]) {
       const seed = `${d}${c}${size}`, field = makeField(seed, size);
-      const mine = simulateRace(field, d, c, createRng(seed)).map(({ flats: _, ...r }) => r);
+      const mine = simulateRace(field, d, c, createRng(seed)).map(({ flats: _f, costs: _c, ...r }) => r);
       expect(mine).toEqual(ref.simulateRace(field, d, c, createRng(seed)));
     }
   });
@@ -77,9 +77,46 @@ describe('レース計算', () => {
     }
   });
 
+  it('全競馬場で、ゴール側の2ハロンにコーナーがない', () => {
+    expect(courses).toHaveLength(5);
+    for (const c of courses) expect(CFG.courses[c].corners.filter(x => x <= 2)).toEqual([]);
+  });
+
+  it('スパート3ハロン目以降の減速量は、2ハロン目の1.4倍', () => {
+    let checked = 0;
+    for (const d of [1600, 3000]) for (const r of simulateRace(makeField(`late${d}`, 18), d, 'East', createRng('late'))) {
+      const at = r.flats.length - r.spurtAt, second = r.flats[at + 1] - r.flats[at];
+      for (let i = at + 2; i < r.flats.length; i++) { expect(r.flats[i] - r.flats[i - 1]).toBeCloseTo(second * 1.4, 8); checked++; }
+    }
+    expect(checked).toBeGreaterThan(10);
+  });
+
+  it('持続力20の馬は減速しない', () => {
+    const f = makeField('sustain', 6).map(e => ({ ...e, stats: { ...e.stats, sustain: 20 } }));
+    for (const r of simulateRace(f, 3000, 'Center', createRng('s'))) {
+      const at = r.flats.length - r.spurtAt;
+      for (let i = at + 1; i < r.flats.length; i++) expect(r.flats[i]).toBeCloseTo(r.flats[at], 10);
+    }
+  });
+
+  it('前のハロン終了時に先頭の馬だけ、2ハロン目からスタミナ消費が1.1倍になる', () => {
+    const f = makeField('leader', 12), run = () => simulateRace(f, 1600, 'East', createRng('l')).sort((a, b) => a.gate - b.gate);
+    const on = run(), factor = CFG.stamina.leaderFactor;
+    CFG.stamina.leaderFactor = 1;
+    const off = run();
+    CFG.stamina.leaderFactor = factor;
+    // スタミナ切れが起きるまでは、倍率以外の計算は同じ
+    const until = 8 - Math.max(0, ...on.map(r => r.emptyAt ?? 0), ...off.map(r => r.emptyAt ?? 0));
+    expect(until).toBeGreaterThan(3);
+    for (let i = 0; i < until; i++) {
+      const lead = i === 0 ? -1 : Math.min(...on.map(r => r.cum[i - 1]));
+      on.forEach((r, h) => expect(r.costs[i] / off[h].costs[i]).toBeCloseTo(i > 0 && r.cum[i - 1] === lead ? 1.1 : 1, 10));
+    }
+  });
+
   it('同じシードなら同じ結果、違うシードなら違う結果になる', () => {
     const f = makeField('same', 12);
-    const run = (seed: string) => simulateRace(f, 1600, 'A', createRng(seed));
+    const run = (seed: string) => simulateRace(f, 1600, 'East', createRng(seed));
     expect(run('x')).toEqual(run('x'));
     expect(run('x')).not.toEqual(run('y'));
   });
@@ -100,9 +137,9 @@ describe('オッズ', () => {
   it('勝率の合計は1、オッズは上限と下限に収まる', () => {
     const p = winProbabilities(field, 2000), o = calcOdds(p);
     expect(p.reduce((a, b) => a + b)).toBeCloseTo(1, 10);
-    expect(o.quinella).toHaveLength(153);
-    const within = (xs: number[], max: number) => xs.forEach(x => { expect(x).toBeGreaterThanOrEqual(1.1); expect(x).toBeLessThanOrEqual(max); });
-    within(o.win, 300); within(o.place, 100); within(o.quinella.map(q => q.odds), 2000);
+    for (const [t, n] of [['quinella', 153], ['exacta', 306], ['wide', 153], ['trio', 816], ['trifecta', 4896]] as const) expect(Object.keys(o[t])).toHaveLength(n);
+    const max = { win: 300, place: 100, quinella: 2000, exacta: 4000, wide: 500, trio: 10000, trifecta: 50000 };
+    for (const t of BET_TYPES) for (const x of Object.values(o[t])) if (!(x >= 1.1 && x <= max[t])) throw new Error(`${t} ${x}`);
   });
 
   it('人気は勝率の高い順', () => {

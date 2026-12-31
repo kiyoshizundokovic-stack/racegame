@@ -20,7 +20,7 @@ export const HorseLink = ({ id }: { id: number }) => {
 
 export const KindTag = ({ race }: { race: Race }) => <span className={`kind kind-${race.kind}`}>{KIND_LABEL[race.kind]}</span>;
 
-export const raceSpec = (race: Race) => `${race.distance}m ${race.course}コース`;
+export const raceSpec = (race: Race) => `${race.course} ${race.distance}m`;
 
 /** ハロンごとの坂とコーナーの帯。current は現在走っているハロンの添字 */
 export function CourseStrip({ race, showBase, current }: { race: Race; showBase?: boolean; current?: number }) {

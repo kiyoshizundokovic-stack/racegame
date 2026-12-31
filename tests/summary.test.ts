@@ -21,7 +21,7 @@ describe('総括', () => {
 describe('短評', () => {
   /** 6頭立て1200m。cum は1ハロンごとの累計 */
   const make = (over: Partial<Run>[]): RaceResult => ({
-    raceId: 'debut-2', odds: null,
+    raceId: 'debut-2', dividends: null,
     runs: Array.from({ length: 6 }, (_, i) => {
       const cum = [13, 25, 37, 49, 61, 73].map((t, k) => t + i * 0.1 * (k + 1));
       return { finish: i + 1, gate: i + 1, events: [], pulled: 0, cum, time: cum[5], ...over[i] } as unknown as Run;

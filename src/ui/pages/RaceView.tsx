@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Race } from '../../config/season';
 import { gateColor, RACE_VIEW } from '../../config/ui';
-import { BET_LABEL } from '../../engine/betting';
+import { BET_RULES } from '../../config/betting';
 import { formatSec, furlongs, gapsByPoint, gapToShare, raceLaps } from '../../engine/present';
 import type { RaceResult } from '../../engine/season';
 import { CourseStrip, GateBadge, KindTag, raceSpec } from '../parts';
@@ -119,7 +119,7 @@ export function RaceView({ race, result }: { race: Race; result: RaceResult }) {
         ))}
       </ol>
       {bets.length > 0 && (
-        <p className="small my-bets">買い目: {bets.map((b, i) => <span key={i}>{BET_LABEL[b.type]} {b.gates.join('−')}</span>)}</p>
+        <p className="small my-bets">買い目: {bets.map((b, i) => <span key={i}>{BET_RULES[b.type].label} {b.gates.join('−')}</span>)}</p>
       )}
     </main>
   );

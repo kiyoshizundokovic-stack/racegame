@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CALENDAR, getRace } from '../src/config/season';
 import { gateColor } from '../src/config/ui';
-import { formatTime, furlongs, gapsByPoint, gapToShare, marginLabel, passing, raceLaps, runLaps, tenths } from '../src/engine/present';
+import { formatTime, furlongs, gapsByPoint, gapToShare, marginLabel, marginOf, marginOrWin, passing, raceLaps, runLaps, tenths } from '../src/engine/present';
 import { newSeason, revealRace, runRace } from '../src/engine/season';
+// @ts-ignore 仕様書から抜き出したJavaScript
+import * as ref from './reference.js';
 import { parseSave, SAVE_VERSION } from '../src/ui/storage';
 
 let s = newSeason('present');
@@ -37,12 +39,25 @@ describe('表示用の計算', () => {
     }
   });
 
-  it('着差は1着馬がマイナス、差がなければ同タイム', () => {
+  it('着差の表記が境界の値で切り替わり、参照実装と一致する', () => {
+    const at = (lengths: number) => marginLabel(lengths * 0.17);
+    const table: [number, string, string][] = [[0.1, 'ハナ', 'アタマ'], [0.2, 'アタマ', 'クビ'], [0.4, 'クビ', '1/2'], [0.625, '1/2', '3/4'], [0.875, '3/4', '1'],
+      [1.125, '1', '1 1/4'], [1.375, '1 1/4', '1 1/2'], [1.625, '1 1/2', '1 3/4'], [1.875, '1 3/4', '2'], [2.25, '2', '2 1/2'], [2.75, '2 1/2', '3'],
+      [3.25, '3', '3 1/2'], [3.75, '3 1/2', '4'], [4.5, '4', '5'], [5.5, '5', '6'], [9.5, '9', '10'], [10.5, '10', '大差']];
+    for (const [x, below, above] of table) expect([at(x - 1e-6), at(x + 1e-6)]).toEqual([below, above]);
+    for (let d = 0; d < 3; d += 0.001) expect(marginLabel(d)).toBe(ref.marginLabel(d));
+  });
+
+  it('着差は1つ前の馬との差。1着は「−」で、個別戦績では「差勝ち」', () => {
     for (const r of s.results) {
-      const [a, b] = r.runs, d = tenths(b.time) - tenths(a.time);
-      expect(marginLabel(r, a)).toBe(d ? `−${(d / 10).toFixed(1)}` : '同タイム');
-      expect(marginLabel(r, b)).toBe(d ? `+${(d / 10).toFixed(1)}` : '同タイム');
+      const [a, b, c] = r.runs;
+      expect(marginOf(r, a)).toBe('−');
+      expect(marginOf(r, c)).toBe(marginLabel(c.time - b.time));
+      expect(marginOrWin(r, b)).toBe(marginLabel(b.time - a.time));
+      expect(marginOrWin(r, a)).toContain(marginLabel(b.time - a.time));
     }
+    const two = (gap: number) => { const r = { ...s.results[0], runs: s.results[0].runs.map((x, i) => ({ ...x, time: i * gap })) }; return marginOrWin(r, r.runs[0]); };
+    expect([two(0.05), two(0.34), two(5)]).toEqual(['クビ差勝ち', '2馬身差勝ち', '大差勝ち']);
   });
 
   it('通過順は存在する地点だけを並べる', () => {
@@ -53,11 +68,11 @@ describe('表示用の計算', () => {
   });
 
   it('基準ラップはコーナー+0.35秒、坂+0.5秒で、スタートには付けない', () => {
-    const f = furlongs({ distance: 1800, course: 'B' });
-    expect(f[0]).toEqual({ left: 9, corner: false, slope: false, base: null });
-    expect(f.find(x => x.left === 7)!.base).toBeCloseTo(12.35);
-    expect(f.find(x => x.left === 1)!.base).toBeCloseTo(12.5);
-    expect(f.find(x => x.left === 5)!.base).toBeCloseTo(12.0);
+    const f = furlongs({ distance: 2000, course: 'South' });
+    expect(f[0]).toEqual({ left: 10, corner: false, slope: false, base: null });
+    expect(f.find(x => x.left === 7)!.base).toBeCloseTo(12.45);
+    expect(f.find(x => x.left === 1)!.base).toBeCloseTo(12.6);
+    expect(f.find(x => x.left === 5)!.base).toBeCloseTo(12.1);
   });
 });
 

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { BetLine, BetType } from '../engine/betting';
+import type { BetLine } from '../engine/betting';
 import { balanceOf, isFinished, newSeason, publicResults, revealRace, runRace, standingsOf, type RaceResult, type Season } from '../engine/season';
-import type { Horse } from '../engine/types';
+import type { BetType, Horse } from '../engine/types';
 import { forgetScrolls, navigate } from './router';
 import { loadSave, SAVE_VERSION, writeSave, type HorseNote, type LoadResult, type SaveData } from './storage';
 

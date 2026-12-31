@@ -3,6 +3,7 @@ import { CFG } from '../../config/sim';
 import { getRace, type Race } from '../../config/season';
 import { RECENT_RUNS, REFERENCE_STAT } from '../../config/ui';
 import { totalAmount } from '../../engine/betting';
+import { oddsFromProb } from '../../engine/odds';
 import type { CardEntry, RaceCard } from '../../engine/season';
 import { CourseStrip, Dialog, GateBadge, HorseLink, KindTag, MarkButton, MemoInput, raceSpec, runsOf, yen } from '../parts';
 import { navigate } from '../router';
@@ -11,6 +12,7 @@ import { BetPanel } from './BetPanel';
 
 function EntryRow({ race, card, entry }: { race: Race; card: RaceCard; entry: CardEntry }) {
   const { results, points } = useGame();
+  const odds = card.prob && oddsFromProb(card.prob);
   const recent = runsOf(results, entry.horseId).slice(-RECENT_RUNS).reverse();
   return (
     <li className="entry">
@@ -28,10 +30,10 @@ function EntryRow({ race, card, entry }: { race: Race; card: RaceCard; entry: Ca
             ))}
         </div>
       </div>
-      {card.odds && (
+      {odds && (
         <dl className="entry-odds">
-          <div><dt>単</dt><dd className="odds-win">{card.odds.win[entry.gate - 1].toFixed(1)}</dd></div>
-          <div><dt>複</dt><dd>{card.odds.place[entry.gate - 1].toFixed(1)}</dd></div>
+          <div><dt>単</dt><dd className="odds-win">{odds.win[entry.gate - 1].toFixed(1)}</dd></div>
+          <div><dt>複</dt><dd>{odds.place[entry.gate - 1].toFixed(1)}</dd></div>
           <div className={entry.popularity! <= 3 ? 'pop pop-top' : 'pop'}>{entry.popularity}番人気</div>
         </dl>
       )}
@@ -56,9 +58,9 @@ export function Card({ card }: { card: RaceCard }) {
       </section>
       <h2>出馬表</h2>
       <ul className="entries">{card.entries.map(e => <EntryRow key={e.gate} race={race} card={card} entry={e} />)}</ul>
-      {card.odds && <><h2 id="bet">馬券を買う</h2><BetPanel card={card} /></>}
+      {card.prob && <><h2 id="bet">馬券を買う</h2><BetPanel card={card} /></>}
       <div className="bar">
-        {card.odds ? (
+        {card.prob ? (
           <>
             <button type="button" className="btn" onClick={() => document.getElementById('bet')!.scrollIntoView({ block: 'start' })}>馬券を選ぶ</button>
             <button type="button" className="btn primary" onClick={() => setAsking(true)}>{total > 0 ? `${yen(total)}で発走` : '買わずに発走'}</button>
